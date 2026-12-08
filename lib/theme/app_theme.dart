@@ -176,7 +176,6 @@ class AppTheme {
       dividerColor: t.line,
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
         TargetPlatform.android: ZoomPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       }),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
