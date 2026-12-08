@@ -169,10 +169,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _restore() async {
     final s = context.read<AppState>();
-    final res = await FilePicker.platform.pickFiles(withData: true);
-    if (res == null || res.files.isEmpty) return;
-    final file = res.files.single;
-    final Uint8List bytes = file.bytes ?? await File(file.path!).readAsBytes();
+    final file = await FilePicker.pickFile();
+    if (file == null) return;
+    final Uint8List bytes = await file.readAsBytes();
 
     String? pass;
     if (BackupService.isEncrypted(bytes)) {

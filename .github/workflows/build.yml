@@ -43,13 +43,6 @@ jobs:
 
       - run: flutter pub get
 
-      # TEMPORARY: resolve current plugin versions for the newest Flutter, print
-      # them, then pin the working set into pubspec.yaml and delete this step.
-      - name: Upgrade dependencies (temporary)
-        run: |
-          flutter pub upgrade --major-versions
-          git diff pubspec.yaml
-
       - name: Analyze (errors and warnings fail the build)
         run: flutter analyze --no-fatal-infos
 
