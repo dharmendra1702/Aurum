@@ -1,0 +1,333 @@
+import 'package:flutter/material.dart';
+
+enum TxType { expense, income, transfer }
+
+class Account {
+  final int? id;
+  final String name;
+  final String kind; // cash | bank | card | wallet | savings
+  final double initial;
+  final int color;
+
+  /// Last 4 digits of the account or card number, used to match SMS alerts.
+  final String? hint;
+
+  const Account({
+    this.id,
+    required this.name,
+    required this.kind,
+    required this.initial,
+    required this.color,
+    this.hint,
+  });
+
+  Color get colorValue => Color(color);
+
+  Account withHint(String? h) => Account(
+        id: id,
+        name: name,
+        kind: kind,
+        initial: initial,
+        color: color,
+        hint: h,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'name': name,
+        'kind': kind,
+        'initial': initial,
+        'color': color,
+        'hint': hint,
+      };
+
+  factory Account.fromMap(Map<String, Object?> m) => Account(
+        id: m['id'] as int?,
+        name: m['name'] as String,
+        kind: m['kind'] as String,
+        initial: (m['initial'] as num).toDouble(),
+        color: m['color'] as int,
+        hint: m['hint'] as String?,
+      );
+}
+
+class Category {
+  final int? id;
+  final String name;
+  final String icon;
+  final int color;
+  final bool isIncome;
+
+  const Category({
+    this.id,
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.isIncome,
+  });
+
+  Color get colorValue => Color(color);
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'name': name,
+        'icon': icon,
+        'color': color,
+        'income': isIncome ? 1 : 0,
+      };
+
+  factory Category.fromMap(Map<String, Object?> m) => Category(
+        id: m['id'] as int?,
+        name: m['name'] as String,
+        icon: m['icon'] as String,
+        color: m['color'] as int,
+        isIncome: (m['income'] as int) == 1,
+      );
+}
+
+class TxItem {
+  final int? id;
+  final TxType type;
+  final double amount;
+  final int accountId;
+  final int? toAccountId;
+  final int? categoryId;
+  final String note;
+  final int date; // epoch millis
+  final bool fromSms; // created from a detected SMS
+
+  const TxItem({
+    this.id,
+    required this.type,
+    required this.amount,
+    required this.accountId,
+    this.toAccountId,
+    this.categoryId,
+    this.note = '',
+    required this.date,
+    this.fromSms = false,
+  });
+
+  DateTime get dateTime => DateTime.fromMillisecondsSinceEpoch(date);
+
+  TxItem withId(int newId) => TxItem(
+        id: newId,
+        type: type,
+        amount: amount,
+        accountId: accountId,
+        toAccountId: toAccountId,
+        categoryId: categoryId,
+        note: note,
+        date: date,
+        fromSms: fromSms,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'type': type.index,
+        'amount': amount,
+        'account_id': accountId,
+        'to_account_id': toAccountId,
+        'category_id': categoryId,
+        'note': note,
+        'date': date,
+        'src': fromSms ? 1 : 0,
+      };
+
+  factory TxItem.fromMap(Map<String, Object?> m) => TxItem(
+        id: m['id'] as int?,
+        type: TxType.values[m['type'] as int],
+        amount: (m['amount'] as num).toDouble(),
+        accountId: m['account_id'] as int,
+        toAccountId: m['to_account_id'] as int?,
+        categoryId: m['category_id'] as int?,
+        note: (m['note'] as String?) ?? '',
+        date: m['date'] as int,
+        fromSms: (m['src'] as int?) == 1,
+      );
+}
+
+/// A transaction detected from an SMS, waiting for the user's review.
+/// Only parsed fields are kept - never the message text.
+class PendingTx {
+  final int? id;
+  final bool isIncome;
+  final double amount;
+  final String merchant;
+  final int? accountId;
+  final int? categoryId;
+  final String? last4;
+  final String bank;
+  final int date;
+  final String hash;
+
+  const PendingTx({
+    this.id,
+    required this.isIncome,
+    required this.amount,
+    required this.merchant,
+    this.accountId,
+    this.categoryId,
+    this.last4,
+    required this.bank,
+    required this.date,
+    required this.hash,
+  });
+
+  DateTime get dateTime => DateTime.fromMillisecondsSinceEpoch(date);
+
+  /// Converts to a ready-to-save transaction on [fallbackAccount] if no
+  /// account was matched.
+  TxItem toTx(int fallbackAccount) => TxItem(
+        type: isIncome ? TxType.income : TxType.expense,
+        amount: amount,
+        accountId: accountId ?? fallbackAccount,
+        categoryId: categoryId,
+        note: merchant,
+        date: date,
+        fromSms: true,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'income': isIncome ? 1 : 0,
+        'amount': amount,
+        'merchant': merchant,
+        'account_id': accountId,
+        'category_id': categoryId,
+        'last4': last4,
+        'bank': bank,
+        'date': date,
+        'hash': hash,
+      };
+
+  factory PendingTx.fromMap(Map<String, Object?> m) => PendingTx(
+        id: m['id'] as int?,
+        isIncome: (m['income'] as int) == 1,
+        amount: (m['amount'] as num).toDouble(),
+        merchant: m['merchant'] as String,
+        accountId: m['account_id'] as int?,
+        categoryId: m['category_id'] as int?,
+        last4: m['last4'] as String?,
+        bank: (m['bank'] as String?) ?? '',
+        date: m['date'] as int,
+        hash: m['hash'] as String,
+      );
+}
+
+/// Monthly budget. A null [categoryId] means the overall monthly budget.
+class Budget {
+  final int? id;
+  final int? categoryId;
+  final double cap;
+
+  const Budget({this.id, this.categoryId, required this.cap});
+
+  Map<String, Object?> toMap() =>
+      {'id': id, 'category_id': categoryId, 'cap': cap};
+
+  factory Budget.fromMap(Map<String, Object?> m) => Budget(
+        id: m['id'] as int?,
+        categoryId: m['category_id'] as int?,
+        cap: (m['cap'] as num).toDouble(),
+      );
+}
+
+class Goal {
+  final int? id;
+  final String name;
+  final double target;
+  final double saved;
+  final int color;
+
+  const Goal({
+    this.id,
+    required this.name,
+    required this.target,
+    this.saved = 0,
+    required this.color,
+  });
+
+  Color get colorValue => Color(color);
+  double get progress => target <= 0 ? 0 : (saved / target).clamp(0.0, 1.0);
+
+  Goal copyWith({String? name, double? target, double? saved, int? color}) =>
+      Goal(
+        id: id,
+        name: name ?? this.name,
+        target: target ?? this.target,
+        saved: saved ?? this.saved,
+        color: color ?? this.color,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'name': name,
+        'target': target,
+        'saved': saved,
+        'color': color,
+      };
+
+  factory Goal.fromMap(Map<String, Object?> m) => Goal(
+        id: m['id'] as int?,
+        name: m['name'] as String,
+        target: (m['target'] as num).toDouble(),
+        saved: (m['saved'] as num).toDouble(),
+        color: m['color'] as int,
+      );
+}
+
+class Recurring {
+  final int? id;
+  final TxType type;
+  final double amount;
+  final int accountId;
+  final int? categoryId;
+  final String note;
+  final String every; // daily | weekly | monthly
+  final int next; // epoch millis of next occurrence
+
+  const Recurring({
+    this.id,
+    required this.type,
+    required this.amount,
+    required this.accountId,
+    this.categoryId,
+    this.note = '',
+    required this.every,
+    required this.next,
+  });
+
+  Recurring copyWith({int? next}) => Recurring(
+        id: id,
+        type: type,
+        amount: amount,
+        accountId: accountId,
+        categoryId: categoryId,
+        note: note,
+        every: every,
+        next: next ?? this.next,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'type': type.index,
+        'amount': amount,
+        'account_id': accountId,
+        'category_id': categoryId,
+        'note': note,
+        'every': every,
+        'next': next,
+      };
+
+  factory Recurring.fromMap(Map<String, Object?> m) => Recurring(
+        id: m['id'] as int?,
+        type: TxType.values[m['type'] as int],
+        amount: (m['amount'] as num).toDouble(),
+        accountId: m['account_id'] as int,
+        categoryId: m['category_id'] as int?,
+        note: (m['note'] as String?) ?? '',
+        every: m['every'] as String,
+        next: m['next'] as int,
+      );
+}

@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+
+import '../models/models.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/common.dart';
+
+class AccountsScreen extends StatelessWidget {
+  const AccountsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = context.t;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Accounts', style: AppText.display(24)),
+        actions: [
+          IconButton(
+            onPressed: () => showAccountSheet(context),
+            icon: Icon(Icons.add_rounded, color: t.gold),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          AuCard(
+            gradient: LinearGradient(colors: [
+              t.gold.withValues(alpha: 0.16),
+              t.surface,
+            ]),
+            borderColor: t.gold.withValues(alpha: 0.4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('NET WORTH',
+                          style: TextStyle(
+                              color: t.muted,
+                              fontSize: 11.5,
+                              letterSpacing: 1.6,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      AnimatedAmount(
+                        value: s.totalBalance,
+                        format: (v) => s.hideBalance
+                            ? '${s.currency} ••••'
+                            : Fmt.money(v, s.currency),
+                        style: AppText.display(34),
+                        gold: true,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.account_balance_rounded, color: t.gold, size: 34),
+              ],
+            ),
+          ).animate().fadeIn(duration: 450.ms).slideY(begin: 0.06),
+          const SizedBox(height: 18),
+          for (var i = 0; i < s.accounts.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _AccountTile(account: s.accounts[i])
+                  .animate()
+                  .fadeIn(delay: (80 + i * 60).ms, duration: 400.ms)
+                  .slideY(begin: 0.06),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountTile extends StatelessWidget {
+  const _AccountTile({required this.account});
+  final Account account;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = context.t;
+    final a = account;
+    final bal = s.balanceOf(a);
+    return AuCard(
+      onTap: () => showAccountSheet(context, edit: a),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: a.colorValue.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(iconFor(a.kind), color: a.colorValue),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.name,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 3),
+                Text(
+                    '${a.kind[0].toUpperCase()}${a.kind.substring(1)}${(a.hint ?? '').isEmpty ? '' : ' · •• ${a.hint}'}',
+                    style: TextStyle(color: t.muted, fontSize: 12.5)),
+              ],
+            ),
+          ),
+          Text(s.money(bal),
+              style: AppText.display(20,
+                  color: bal < 0 ? Pal.expense : t.text)),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showAccountSheet(BuildContext context, {Account? edit}) {
+  final name = TextEditingController(text: edit?.name ?? '');
+  final initial = TextEditingController(
+      text: edit == null || edit.initial == 0 ? '' : edit.initial.toString());
+  final hint = TextEditingController(text: edit?.hint ?? '');
+  var kind = edit?.kind ?? 'bank';
+  var color = edit?.color ?? Pal.swatches[1];
+  const kinds = ['cash', 'bank', 'card', 'wallet', 'savings'];
+
+  return showAuSheet<void>(
+    context,
+    title: edit == null ? 'New account' : 'Edit account',
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'Account name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: initial,
+            keyboardType: const TextInputType.numberWithOptions(
+                decimal: true, signed: true),
+            decoration: const InputDecoration(
+                hintText: 'Starting balance (optional)'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: hint,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            decoration: const InputDecoration(
+              hintText: 'Last 4 digits of account/card (for SMS)',
+              counterText: '',
+              prefixIcon: Icon(Icons.sms_rounded),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final k in kinds)
+                AuChip(
+                  label: k[0].toUpperCase() + k.substring(1),
+                  icon: iconFor(k),
+                  selected: kind == k,
+                  onTap: () => setS(() => kind = k),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SwatchRow(selected: color, onChanged: (c) => setS(() => color = c)),
+          const SizedBox(height: 24),
+          GoldButton(
+            label: edit == null ? 'Create account' : 'Save changes',
+            onTap: () async {
+              final n = name.text.trim();
+              if (n.isEmpty) {
+                toast(ctx, 'Give the account a name');
+                return;
+              }
+              final h = hint.text.trim();
+              if (h.isNotEmpty && !RegExp(r'^\d{4}$').hasMatch(h)) {
+                toast(ctx, 'Enter exactly 4 digits, or leave it empty');
+                return;
+              }
+              final nav = Navigator.of(ctx);
+              await ctx.read<AppState>().saveAccount(Account(
+                    id: edit?.id,
+                    name: n,
+                    kind: kind,
+                    initial: double.tryParse(initial.text.trim()) ?? 0,
+                    color: color,
+                    hint: h.isEmpty ? null : h,
+                  ));
+              nav.pop();
+            },
+          ),
+          if (edit != null) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: TextButton.icon(
+                onPressed: () async {
+                  final s = ctx.read<AppState>();
+                  final nav = Navigator.of(ctx);
+                  if (s.accounts.length <= 1) {
+                    toast(ctx, 'Keep at least one account');
+                    return;
+                  }
+                  final count = s.txs
+                      .where((x) =>
+                          x.accountId == edit.id || x.toAccountId == edit.id)
+                      .length;
+                  final ok = await showDialog<bool>(
+                    context: ctx,
+                    builder: (dctx) => AlertDialog(
+                      title: const Text('Delete account?'),
+                      content: Text(count == 0
+                          ? 'This account has no transactions.'
+                          : 'This also deletes its $count transaction${count == 1 ? '' : 's'}. This cannot be undone.'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(dctx, false),
+                            child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(dctx, true),
+                            child: const Text('Delete',
+                                style: TextStyle(color: Pal.expense))),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    await s.deleteAccount(edit.id!);
+                    nav.pop();
+                  }
+                },
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: Pal.expense, size: 20),
+                label: const Text('Delete account',
+                    style: TextStyle(color: Pal.expense)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}

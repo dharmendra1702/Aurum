@@ -1,0 +1,429 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
+import '../services/backup.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'tracking_screen.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late final TextEditingController name =
+      TextEditingController(text: context.read<AppState>().userName);
+  bool busy = false;
+  String version = '';
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => version = info.version);
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(String url) async {
+    try {
+      final ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+      if (!ok && mounted) toast(context, 'Could not open the link');
+    } catch (_) {
+      if (mounted) toast(context, 'Could not open the link');
+    }
+  }
+
+  Future<void> _report() async {
+    final v = version.isEmpty ? '' : ' $version';
+    final subject = Uri.encodeComponent('$kAppName$v - problem report');
+    final body = Uri.encodeComponent(
+        'What went wrong?\n\n\n\n---\nApp: $kAppName$v');
+    try {
+      final ok = await launchUrl(
+          Uri.parse('mailto:$kSupportEmail?subject=$subject&body=$body'));
+      if (!ok && mounted) toast(context, 'No email app found. Write to $kSupportEmail');
+    } catch (_) {
+      if (mounted) toast(context, 'No email app found. Write to $kSupportEmail');
+    }
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() => busy = true);
+    try {
+      await job();
+    } on BackupException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (e) {
+      if (mounted) toast(context, 'Something went wrong: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<String?> _askPass({required bool confirm}) {
+    final a = TextEditingController();
+    final b = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: Text(confirm ? 'Set a passphrase' : 'Enter passphrase'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (confirm)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text(
+                  'Your backup is encrypted with this. If you lose it, the backup cannot be recovered.',
+                  style: TextStyle(color: dctx.t.muted, fontSize: 13),
+                ),
+              ),
+            TextField(
+              controller: a,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Passphrase'),
+            ),
+            if (confirm) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: b,
+                obscureText: true,
+                decoration: const InputDecoration(hintText: 'Repeat passphrase'),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dctx),
+              child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              if (confirm && a.text.length < 6) {
+                toast(dctx, 'Use at least 6 characters');
+                return;
+              }
+              if (confirm && a.text != b.text) {
+                toast(dctx, 'Passphrases do not match');
+                return;
+              }
+              Navigator.pop(dctx, a.text);
+            },
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(dctx, true),
+              child: Text(action, style: const TextStyle(color: Pal.expense))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// Shares the file, then deletes it so plain-text copies do not linger
+  /// in the cache folder.
+  Future<void> _share(File f, String subject) async {
+    try {
+      await Share.shareXFiles([XFile(f.path)], subject: subject);
+    } finally {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _restore() async {
+    final s = context.read<AppState>();
+    final res = await FilePicker.platform.pickFiles(withData: true);
+    if (res == null || res.files.isEmpty) return;
+    final file = res.files.single;
+    final Uint8List bytes = file.bytes ?? await File(file.path!).readAsBytes();
+
+    String? pass;
+    if (BackupService.isEncrypted(bytes)) {
+      pass = await _askPass(confirm: false);
+      if (pass == null) return;
+    }
+    if (!mounted) return;
+    final ok = await _confirm(
+      'Replace current data?',
+      'Everything in Aurum will be replaced with the contents of this backup.',
+      'Restore',
+    );
+    if (!ok) return;
+    await _run(() async {
+      await BackupService.restore(s, bytes, pass);
+      if (mounted) toast(context, 'Backup restored');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final t = context.t;
+    const currencies = ['₹', '\$', '€', '£', '¥', 'AED ', 'S\$', '฿'];
+
+    Widget group(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text(title.toUpperCase(),
+                    style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11.5,
+                        letterSpacing: 1.6,
+                        fontWeight: FontWeight.w700)),
+              ),
+              AuCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: children),
+              ),
+            ],
+          ),
+        );
+
+    Widget action(IconData icon, String label, String sub, VoidCallback tap,
+            {Color? color, bool external = false}) =>
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: busy ? null : tap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, color: color ?? t.gold, size: 22),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                              color: color)),
+                      Text(sub,
+                          style: TextStyle(color: t.muted, fontSize: 12.5)),
+                    ],
+                  ),
+                ),
+                if (external)
+                  Icon(Icons.open_in_new_rounded, color: t.gold, size: 20),
+              ],
+            ),
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: t.bg,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Settings', style: AppText.display(24)),
+      ),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+            children: [
+              group('Tracking', [
+                action(
+                  Icons.sms_rounded,
+                  'Transaction tracking',
+                  s.trackMode == 'sms'
+                      ? 'SMS + manual${s.pending.isEmpty ? '' : ' · ${s.pending.length} to review'}'
+                      : s.trackMode == 'manual'
+                          ? 'Manual only'
+                          : 'Not set yet - tap to choose',
+                  () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const TrackingScreen())),
+                ),
+              ]),
+              group('Profile', [
+                TextField(
+                  controller: name,
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: s.setName,
+                  decoration: const InputDecoration(hintText: 'Your name'),
+                ),
+              ]),
+              group('Currency', [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in currencies)
+                      AuChip(
+                        label: c.trim(),
+                        selected: s.currency == c,
+                        onTap: () => s.setCurrency(c),
+                      ),
+                  ],
+                ),
+              ]),
+              group('Appearance', [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AuChip(
+                      label: 'Dark',
+                      icon: Icons.dark_mode_rounded,
+                      selected: s.themeMode == ThemeMode.dark,
+                      onTap: () => s.setTheme(ThemeMode.dark),
+                    ),
+                    AuChip(
+                      label: 'Light',
+                      icon: Icons.light_mode_rounded,
+                      selected: s.themeMode == ThemeMode.light,
+                      onTap: () => s.setTheme(ThemeMode.light),
+                    ),
+                    AuChip(
+                      label: 'System',
+                      icon: Icons.brightness_auto_rounded,
+                      selected: s.themeMode == ThemeMode.system,
+                      onTap: () => s.setTheme(ThemeMode.system),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Hide balances',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('Mask amounts across the app',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: s.hideBalance,
+                  onChanged: s.setHide,
+                ),
+              ]),
+              group('Your data', [
+                action(Icons.table_chart_rounded, 'Export CSV',
+                    'Open in Excel or Google Sheets', () => _run(() async {
+                          await _share(
+                              await BackupService.exportCsv(s), 'Aurum transactions');
+                        })),
+                action(Icons.data_object_rounded, 'Export JSON',
+                    'Full readable copy of everything', () => _run(() async {
+                          await _share(
+                              await BackupService.exportJson(s), 'Aurum data');
+                        })),
+                action(Icons.lock_rounded, 'Encrypted backup',
+                    'AES-256, protected by your passphrase', () async {
+                  final pass = await _askPass(confirm: true);
+                  if (pass == null) return;
+                  await _run(() async {
+                    await _share(await BackupService.encryptedBackup(s, pass),
+                        'Aurum backup');
+                  });
+                }),
+                action(Icons.restore_rounded, 'Restore backup',
+                    'From an .aurum or .json file', _restore),
+                action(Icons.delete_forever_rounded, 'Erase all data',
+                    'Wipe everything and start fresh', () async {
+                  final ok = await _confirm(
+                    'Erase everything?',
+                    'All accounts, transactions, budgets and goals will be deleted. Export a backup first if unsure.',
+                    'Erase',
+                  );
+                  if (ok) await _run(s.eraseAll);
+                }, color: Pal.expense),
+              ]),
+              group('About', [
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset('assets/icon/aurum_icon.png',
+                          width: 54, height: 54),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(kAppName, style: AppText.display(21)),
+                          const SizedBox(height: 3),
+                          Text(
+                              version.isEmpty
+                                  ? kTagline
+                                  : 'Version $version · $kTagline',
+                              style:
+                                  TextStyle(color: t.muted, fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                action(Icons.shield_outlined, 'Privacy policy',
+                    'What stays on your phone and what is sent',
+                    () => _open(kPrivacyUrl),
+                    external: true),
+                action(Icons.mail_outline_rounded, 'Report a problem',
+                    'Email us what went wrong', _report),
+                action(Icons.verified_outlined, 'Dharma Web Services',
+                    'Visit our website', () => _open(kWebsiteUrl),
+                    external: true),
+                action(Icons.apps_rounded, 'More apps by DWS',
+                    'Discover other apps from our studio',
+                    () => _open(kAppsUrl),
+                    external: true),
+              ]),
+              Center(
+                child: Text('Everything stays on this device',
+                    style: TextStyle(color: t.muted, fontSize: 12.5)),
+              ),
+            ],
+          ),
+          if (busy)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.35),
+                child: Center(child: CircularProgressIndicator(color: t.gold)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
