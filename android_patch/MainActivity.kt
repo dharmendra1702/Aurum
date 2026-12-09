@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -15,7 +15,7 @@ import io.flutter.plugin.common.MethodChannel
  * messages newer than a timestamp. Messages are read on-device and handed to
  * Dart for parsing; nothing is stored or sent anywhere from here.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val channelName = "aurum/sms"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

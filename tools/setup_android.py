@@ -64,6 +64,15 @@ if "android.permission.READ_SMS" not in xml:
 else:
     print("READ_SMS permission already present")
 
+for perm in ("android.permission.INTERNET", "android.permission.USE_BIOMETRIC"):
+    if perm not in xml:
+        xml = xml.replace(
+            "<application",
+            '<uses-permission android:name="' + perm + '"/>\n    <application',
+            1,
+        )
+        print("Added", perm)
+
 xml = re.sub(r'android:label="[^"]*"', 'android:label="Aurum"', xml, count=1)
 if "android:allowBackup" not in xml:
     xml = xml.replace("<application", '<application\n        android:allowBackup="false"', 1)

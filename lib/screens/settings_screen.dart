@@ -9,7 +9,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../services/app_lock.dart';
 import '../services/backup.dart';
+import '../services/update_check.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -50,6 +52,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       if (mounted) toast(context, 'Could not open the link');
     }
+  }
+
+  Future<void> _toggleLock(AppState s, bool on) async {
+    if (!on) {
+      if (await AppLock.authenticate('Turn off App lock')) await s.setAppLock(false);
+      return;
+    }
+    if (!await AppLock.available()) {
+      if (mounted) {
+        toast(context, 'Set a screen lock or fingerprint in your phone settings first');
+      }
+      return;
+    }
+    if (await AppLock.authenticate('Turn on App lock')) await s.setAppLock(true);
+  }
+
+  Future<void> _checkUpdates() async {
+    if (!UpdateService.configured) {
+      toast(context, 'Update checks are not set up for this build');
+      return;
+    }
+    setState(() => busy = true);
+    UpdateInfo? info;
+    try {
+      info = await UpdateService.fetch();
+    } catch (_) {
+      if (mounted) toast(context, 'Could not check. Try again when online');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    if (info == null || !mounted) return;
+    final i = info;
+    final newer = i.latest.isNotEmpty && compareVersions(i.latest, version) > 0;
+    final forced = i.minimum.isNotEmpty && compareVersions(i.minimum, version) > 0;
+    await showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        title: Text(forced
+            ? 'Update needed'
+            : newer
+                ? 'Update available'
+                : 'You are up to date'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(newer
+                  ? 'Version ${i.latest} is out. You have $version.'
+                  : 'Aurum $version is the latest version.'),
+              if (i.message.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(i.message),
+              ],
+              for (final n in i.notes) ...[
+                const SizedBox(height: 14),
+                Text(n.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (n.body.isNotEmpty) Text(n.body),
+                if (n.link != null)
+                  TextButton(
+                      onPressed: () => _open(n.link!),
+                      child: const Text('Read more')),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          if (newer && i.url.isNotEmpty)
+            TextButton(
+                onPressed: () => _open(i.url), child: const Text('Update')),
+          TextButton(
+              onPressed: () => Navigator.pop(dctx), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   Future<void> _report() async {
@@ -335,6 +412,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: s.setHide,
                 ),
               ]),
+              group('Security', [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('App lock',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                      'Ask for fingerprint, face or phone PIN when opening',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: s.appLock,
+                  onChanged: (v) => _toggleLock(s, v),
+                ),
+              ]),
               group('Your data', [
                 action(Icons.table_chart_rounded, 'Export CSV',
                     'Open in Excel or Google Sheets', () => _run(() async {
@@ -398,6 +487,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'What stays on your phone and what is sent',
                     () => _open(kPrivacyUrl),
                     external: true),
+                action(Icons.system_update_rounded, 'Check for updates',
+                    'Downloads a public file. Sends nothing', _checkUpdates),
                 action(Icons.mail_outline_rounded, 'Report a problem',
                     'Email us what went wrong', _report),
                 action(Icons.verified_outlined, 'Dharma Web Services',

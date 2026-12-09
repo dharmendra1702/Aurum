@@ -39,6 +39,7 @@ class AppState extends ChangeNotifier {
 
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
   String trackMode = 'unset';
+  bool appLock = false;
   bool smsAuto = false; // add confident matches without asking
   int smsCursor = 0; // newest message already looked at (epoch millis)
   int lastScanAt = 0;
@@ -58,6 +59,7 @@ class AppState extends ChangeNotifier {
         .values[_prefs.getInt('theme') ?? ThemeMode.dark.index];
     trackMode = _prefs.getString('trackMode') ?? 'unset';
     smsAuto = _prefs.getBool('smsAuto') ?? false;
+    appLock = _prefs.getBool('lock') ?? false;
     smsCursor = _prefs.getInt('smsCursor') ?? 0;
     lastScanAt = _prefs.getInt('lastScanAt') ?? 0;
     lastScanFound = _prefs.getInt('lastScanFound') ?? 0;
@@ -397,6 +399,12 @@ class AppState extends ChangeNotifier {
   Future<void> setHide(bool v) async {
     hideBalance = v;
     await _prefs.setBool('hide', v);
+    notifyListeners();
+  }
+
+  Future<void> setAppLock(bool v) async {
+    appLock = v;
+    await _prefs.setBool('lock', v);
     notifyListeners();
   }
 

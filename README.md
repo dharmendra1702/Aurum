@@ -185,8 +185,8 @@ The workflow generates the `android/` folder itself when the repo has none, then
 ## Fonts and icon
 
 Playfair Display and Inter are bundled in `assets/fonts/` (SIL Open Font License, licence
-files included), so the app never needs the internet and the release build needs no
-`INTERNET` permission. The launcher icon is drawn by `tools/make_icons.py` (needs
+files included), so the app works fully offline. `INTERNET` is requested only for the optional
+**Check for updates** button, which downloads a public file and sends nothing. The launcher icon is drawn by `tools/make_icons.py` (needs
 `pip install pillow`); the generated files are committed, so you only re-run it to change
 the design.
 
@@ -223,3 +223,14 @@ there is no way to recover a backup without it.
 - Background SMS listening (scans on open and resume today)
 - Merging a card-bill payment with the matching bank debit
 - iOS support for SMS and the iOS share sheet positioning
+
+## App lock, updates and the admin console
+
+- **App lock** (Settings, Security): fingerprint, face or phone PIN via `local_auth`.
+  Locks at launch and after 20 seconds in the background.
+- **Check for updates** (Settings, About): downloads `/api/content` from your admin
+  site and shows the latest version, a notice and announcements. Set `kAdminUrl` in
+  `lib/config.dart` to enable it. It uploads nothing.
+- **Admin console** (`admin/`): Next.js + Supabase Auth, hosted on Vercel. Manage
+  announcements, minimum/latest version, Play Console numbers and feedback. Setup
+  steps are in `admin/README.md`.

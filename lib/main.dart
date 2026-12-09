@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/shell.dart';
+import 'services/app_lock.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/common.dart';
@@ -61,7 +62,7 @@ class _AurumAppState extends State<AurumApp> with WidgetsBindingObserver {
       themeMode: mode,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 600),
-        child: ready ? const Shell() : const _Splash(),
+        child: ready ? const LockGate(child: Shell()) : const _Splash(),
       ),
     );
   }
@@ -89,6 +90,89 @@ class _Splash extends StatelessWidget {
                     color: t.muted, letterSpacing: 8, fontSize: 13))
                 .animate()
                 .fadeIn(delay: 300.ms, duration: 700.ms),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Covers the app with a lock screen when App lock is on: at launch, and when
+/// the app returns after more than 20 seconds in the background.
+class LockGate extends StatefulWidget {
+  const LockGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<LockGate> createState() => _LockGateState();
+}
+
+class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
+  static const _grace = Duration(seconds: 20);
+  bool _locked = false;
+  bool _authing = false;
+  DateTime? _leftAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (context.read<AppState>().appLock) {
+      _locked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_authing) return; // the system prompt itself pauses the app
+    if (state == AppLifecycleState.paused) {
+      _leftAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final left = _leftAt;
+      _leftAt = null;
+      if (left != null &&
+          context.read<AppState>().appLock &&
+          DateTime.now().difference(left) > _grace) {
+        setState(() => _locked = true);
+        _unlock();
+      }
+    }
+  }
+
+  Future<void> _unlock() async {
+    if (_authing) return;
+    _authing = true;
+    final ok = await AppLock.authenticate('Unlock Aurum');
+    _authing = false;
+    if (ok && mounted) setState(() => _locked = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_locked) return widget.child;
+    final t = context.t;
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GoldText('A', style: AppText.display(72, w: FontWeight.w500)),
+            const SizedBox(height: 6),
+            Text('Aurum is locked', style: TextStyle(color: t.muted)),
+            const SizedBox(height: 22),
+            FilledButton.icon(
+              onPressed: _unlock,
+              icon: const Icon(Icons.lock_open_rounded),
+              label: const Text('Unlock'),
+            ),
           ],
         ),
       ),
