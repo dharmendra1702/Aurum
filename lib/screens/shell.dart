@@ -72,10 +72,10 @@ class _ShellState extends State<Shell> {
             height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: Pal.goldGrad,
+              gradient: context.t.grad,
               boxShadow: [
                 BoxShadow(
-                  color: Pal.gold.withValues(alpha: 0.38),
+                  color: context.t.gold.withValues(alpha: 0.38),
                   blurRadius: 26,
                   offset: const Offset(0, 8),
                 ),

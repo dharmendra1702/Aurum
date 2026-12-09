@@ -223,7 +223,7 @@ class _TrackPrompt extends StatelessWidget {
                       height: 46,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        gradient: Pal.goldGrad,
+                        gradient: context.t.grad,
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: const Text('Set up SMS',
@@ -262,7 +262,7 @@ class _PendingBanner extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: Pal.goldGrad,
+                gradient: context.t.grad,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(Icons.auto_awesome_rounded,
@@ -308,12 +308,12 @@ class _BalanceCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF24200F), Color(0xFF15151B), Color(0xFF0E0E13)],
+            colors: [context.t.heroA, context.t.heroB, context.t.heroC],
           ),
-          border: Border.all(color: Pal.gold.withValues(alpha: 0.32)),
+          border: Border.all(color: context.t.gold.withValues(alpha: 0.32)),
           borderRadius: BorderRadius.circular(30),
         ),
         child: Stack(
@@ -327,7 +327,7 @@ class _BalanceCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(colors: [
-                    Pal.gold.withValues(alpha: 0.20),
+                    context.t.gold.withValues(alpha: 0.20),
                     Colors.transparent,
                   ]),
                 ),

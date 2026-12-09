@@ -37,6 +37,26 @@ class Pal {
   ];
 }
 
+/// The colour themes Aurum ships. Each has a dark and a light variant.
+enum AppPalette { gold, sapphire, emerald, amoled }
+
+extension AppPaletteX on AppPalette {
+  String get label => switch (this) {
+        AppPalette.gold => 'Aurum Gold',
+        AppPalette.sapphire => 'Midnight Sapphire',
+        AppPalette.emerald => 'Emerald Noir',
+        AppPalette.amoled => 'AMOLED Violet',
+      };
+
+  Tokens tokens(bool dark) => switch (this) {
+        AppPalette.gold => dark ? Tokens.goldDark : Tokens.goldLight,
+        AppPalette.sapphire =>
+          dark ? Tokens.sapphireDark : Tokens.sapphireLight,
+        AppPalette.emerald => dark ? Tokens.emeraldDark : Tokens.emeraldLight,
+        AppPalette.amoled => dark ? Tokens.amoledDark : Tokens.amoledLight,
+      };
+}
+
 @immutable
 class Tokens extends ThemeExtension<Tokens> {
   const Tokens({
@@ -47,7 +67,12 @@ class Tokens extends ThemeExtension<Tokens> {
     required this.text,
     required this.muted,
     required this.gold,
+    required this.gold2,
+    required this.gold3,
     required this.onGold,
+    required this.heroA,
+    required this.heroB,
+    required this.heroC,
   });
 
   final Color bg;
@@ -56,47 +81,73 @@ class Tokens extends ThemeExtension<Tokens> {
   final Color line;
   final Color text;
   final Color muted;
+
+  /// Main accent (named "gold" for history; it changes with the theme).
   final Color gold;
+
+  /// Light highlight of the accent, and its deep shade.
+  final Color gold2;
+  final Color gold3;
   final Color onGold;
 
+  /// Three stops of the balance-card gradient.
+  final Color heroA;
+  final Color heroB;
+  final Color heroC;
+
+  LinearGradient get grad => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [gold2, gold, gold3],
+      );
+
+  LinearGradient get gradDeep => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [gold, gold3],
+      );
+
   @override
-  Tokens copyWith({
-    Color? bg,
-    Color? surface,
-    Color? surface2,
-    Color? line,
-    Color? text,
-    Color? muted,
-    Color? gold,
-    Color? onGold,
-  }) =>
+  Tokens copyWith({Color? bg, Color? surface, Color? surface2, Color? line}) =>
       Tokens(
         bg: bg ?? this.bg,
         surface: surface ?? this.surface,
         surface2: surface2 ?? this.surface2,
         line: line ?? this.line,
-        text: text ?? this.text,
-        muted: muted ?? this.muted,
-        gold: gold ?? this.gold,
-        onGold: onGold ?? this.onGold,
+        text: text,
+        muted: muted,
+        gold: gold,
+        gold2: gold2,
+        gold3: gold3,
+        onGold: onGold,
+        heroA: heroA,
+        heroB: heroB,
+        heroC: heroC,
       );
 
   @override
   Tokens lerp(ThemeExtension<Tokens>? other, double t) {
     if (other is! Tokens) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return Tokens(
-      bg: Color.lerp(bg, other.bg, t)!,
-      surface: Color.lerp(surface, other.surface, t)!,
-      surface2: Color.lerp(surface2, other.surface2, t)!,
-      line: Color.lerp(line, other.line, t)!,
-      text: Color.lerp(text, other.text, t)!,
-      muted: Color.lerp(muted, other.muted, t)!,
-      gold: Color.lerp(gold, other.gold, t)!,
-      onGold: Color.lerp(onGold, other.onGold, t)!,
+      bg: l(bg, other.bg),
+      surface: l(surface, other.surface),
+      surface2: l(surface2, other.surface2),
+      line: l(line, other.line),
+      text: l(text, other.text),
+      muted: l(muted, other.muted),
+      gold: l(gold, other.gold),
+      gold2: l(gold2, other.gold2),
+      gold3: l(gold3, other.gold3),
+      onGold: l(onGold, other.onGold),
+      heroA: l(heroA, other.heroA),
+      heroB: l(heroB, other.heroB),
+      heroC: l(heroC, other.heroC),
     );
   }
 
-  static const dark = Tokens(
+  // Aurum Gold: ink and champagne.
+  static const goldDark = Tokens(
     bg: Color(0xFF0A0A0E),
     surface: Color(0xFF121218),
     surface2: Color(0xFF1B1B24),
@@ -104,10 +155,14 @@ class Tokens extends ThemeExtension<Tokens> {
     text: Color(0xFFF3EFE6),
     muted: Color(0xFF8E8A80),
     gold: Color(0xFFD4AF37),
+    gold2: Color(0xFFF3E2A9),
+    gold3: Color(0xFFB8922B),
     onGold: Color(0xFF1A1405),
+    heroA: Color(0xFF24200F),
+    heroB: Color(0xFF15151B),
+    heroC: Color(0xFF0E0E13),
   );
-
-  static const light = Tokens(
+  static const goldLight = Tokens(
     bg: Color(0xFFF7F3EA),
     surface: Color(0xFFFFFDF8),
     surface2: Color(0xFFF0EADB),
@@ -115,7 +170,108 @@ class Tokens extends ThemeExtension<Tokens> {
     text: Color(0xFF1B1A17),
     muted: Color(0xFF7C766A),
     gold: Color(0xFFA9811F),
-    onGold: Color(0xFF1A1405),
+    gold2: Color(0xFFC9A227),
+    gold3: Color(0xFF8F6B10),
+    onGold: Color(0xFFFFFFFF),
+    heroA: Color(0xFF24200F),
+    heroB: Color(0xFF15151B),
+    heroC: Color(0xFF0E0E13),
+  );
+
+  // Midnight Sapphire: deep navy with ice-blue light.
+  static const sapphireDark = Tokens(
+    bg: Color(0xFF060B16),
+    surface: Color(0xFF0D1424),
+    surface2: Color(0xFF151E33),
+    line: Color(0xFF1F2A44),
+    text: Color(0xFFEAF0FF),
+    muted: Color(0xFF8793B0),
+    gold: Color(0xFF6FA8FF),
+    gold2: Color(0xFFBFD9FF),
+    gold3: Color(0xFF3F73D6),
+    onGold: Color(0xFF051028),
+    heroA: Color(0xFF12254A),
+    heroB: Color(0xFF0B1326),
+    heroC: Color(0xFF070C18),
+  );
+  static const sapphireLight = Tokens(
+    bg: Color(0xFFF3F6FC),
+    surface: Color(0xFFFFFFFF),
+    surface2: Color(0xFFE8EEF9),
+    line: Color(0xFFD5DEEF),
+    text: Color(0xFF101828),
+    muted: Color(0xFF667391),
+    gold: Color(0xFF2F62C9),
+    gold2: Color(0xFF5B8CE6),
+    gold3: Color(0xFF1F47A0),
+    onGold: Color(0xFFFFFFFF),
+    heroA: Color(0xFF12254A),
+    heroB: Color(0xFF0B1326),
+    heroC: Color(0xFF070C18),
+  );
+
+  // Emerald Noir: forest black with warm brass.
+  static const emeraldDark = Tokens(
+    bg: Color(0xFF060E0B),
+    surface: Color(0xFF0D1814),
+    surface2: Color(0xFF14241E),
+    line: Color(0xFF1E3329),
+    text: Color(0xFFE8F4EE),
+    muted: Color(0xFF7E9A8D),
+    gold: Color(0xFFD9B95B),
+    gold2: Color(0xFFF1E0A6),
+    gold3: Color(0xFFB08E32),
+    onGold: Color(0xFF1A1505),
+    heroA: Color(0xFF14301F),
+    heroB: Color(0xFF0D1A14),
+    heroC: Color(0xFF08110D),
+  );
+  static const emeraldLight = Tokens(
+    bg: Color(0xFFF2F7F4),
+    surface: Color(0xFFFFFFFF),
+    surface2: Color(0xFFE4EFE9),
+    line: Color(0xFFCFE0D6),
+    text: Color(0xFF10201A),
+    muted: Color(0xFF60786C),
+    gold: Color(0xFF8A6D1A),
+    gold2: Color(0xFFB08E32),
+    gold3: Color(0xFF6B5210),
+    onGold: Color(0xFFFFFFFF),
+    heroA: Color(0xFF14301F),
+    heroB: Color(0xFF0D1A14),
+    heroC: Color(0xFF08110D),
+  );
+
+  // AMOLED Violet: true black that saves battery on OLED screens.
+  static const amoledDark = Tokens(
+    bg: Color(0xFF000000),
+    surface: Color(0xFF0B0B0D),
+    surface2: Color(0xFF151518),
+    line: Color(0xFF232328),
+    text: Color(0xFFF5F5F7),
+    muted: Color(0xFF8A8A92),
+    gold: Color(0xFFB69CFF),
+    gold2: Color(0xFFDCCBFF),
+    gold3: Color(0xFF7B5BE0),
+    onGold: Color(0xFF12082B),
+    heroA: Color(0xFF1B1235),
+    heroB: Color(0xFF0C0C10),
+    heroC: Color(0xFF000000),
+  );
+  static const amoledLight = Tokens(
+    bg: Color(0xFFFFFFFF),
+    surface: Color(0xFFF6F5FA),
+    surface2: Color(0xFFECEAF4),
+    line: Color(0xFFDDDAEA),
+    text: Color(0xFF121116),
+    muted: Color(0xFF6E6B7C),
+    gold: Color(0xFF6C4BD6),
+    gold2: Color(0xFF9A82F0),
+    gold3: Color(0xFF4B2FAE),
+    onGold: Color(0xFFFFFFFF),
+    heroA: Color(0xFF1B1235),
+    heroB: Color(0xFF0C0C10),
+    heroC: Color(0xFF000000),
   );
 }
 
@@ -138,8 +294,10 @@ class AppText {
 }
 
 class AppTheme {
-  static ThemeData dark() => _build(Brightness.dark, Tokens.dark);
-  static ThemeData light() => _build(Brightness.light, Tokens.light);
+  static ThemeData dark(AppPalette p) =>
+      _build(Brightness.dark, p.tokens(true));
+  static ThemeData light(AppPalette p) =>
+      _build(Brightness.light, p.tokens(false));
 
   static ThemeData _build(Brightness b, Tokens t) {
     final scheme = ColorScheme(

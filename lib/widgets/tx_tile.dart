@@ -21,7 +21,7 @@ class TxTile extends StatelessWidget {
     final cat = s.cat(tx.categoryId);
 
     final Color color = isTransfer
-        ? Pal.champagne
+        ? t.gold2
         : (cat?.colorValue ?? t.muted);
     final IconData icon =
         isTransfer ? Icons.swap_horiz_rounded : iconFor(cat?.icon ?? 'other');
@@ -41,7 +41,7 @@ class TxTile extends StatelessWidget {
         ? Pal.income
         : tx.type == TxType.expense
             ? t.text
-            : Pal.champagne;
+            : t.gold2;
 
     return Dismissible(
       key: ValueKey('tx-${tx.id}'),
@@ -65,7 +65,7 @@ class TxTile extends StatelessWidget {
               content: const Text('Transaction deleted'),
               action: SnackBarAction(
                 label: 'UNDO',
-                textColor: Pal.gold,
+                textColor: t.gold,
                 onPressed: () => s.restoreTx(removed),
               ),
             ));

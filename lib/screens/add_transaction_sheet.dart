@@ -200,7 +200,7 @@ class _AddSheetState extends State<_AddSheet> {
   Color get _typeColor => switch (type) {
         TxType.expense => Pal.expense,
         TxType.income => Pal.income,
-        TxType.transfer => Pal.champagne,
+        TxType.transfer => context.t.gold2,
       };
 
   @override

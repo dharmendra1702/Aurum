@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../services/screen_secure.dart';
+import '../theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
@@ -37,6 +38,7 @@ class AppState extends ChangeNotifier {
   String userName = '';
   bool hideBalance = false;
   ThemeMode themeMode = ThemeMode.dark;
+  AppPalette palette = AppPalette.gold;
 
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
   String trackMode = 'unset';
@@ -59,6 +61,8 @@ class AppState extends ChangeNotifier {
     hideBalance = _prefs.getBool('hide') ?? false;
     themeMode = ThemeMode
         .values[_prefs.getInt('theme') ?? ThemeMode.dark.index];
+    palette = AppPalette.values[
+        (_prefs.getInt('palette') ?? 0).clamp(0, AppPalette.values.length - 1)];
     trackMode = _prefs.getString('trackMode') ?? 'unset';
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
@@ -415,6 +419,12 @@ class AppState extends ChangeNotifier {
   Future<void> setLockSecs(int v) async {
     lockSecs = v;
     await _prefs.setInt('lockSecs', v);
+    notifyListeners();
+  }
+
+  Future<void> setPalette(AppPalette p) async {
+    palette = p;
+    await _prefs.setInt('palette', p.index);
     notifyListeners();
   }
 

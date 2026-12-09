@@ -55,13 +55,16 @@ class _AurumAppState extends State<AurumApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppState, ThemeMode>((s) => s.themeMode);
+    final palette = context.select<AppState, AppPalette>((s) => s.palette);
     final ready = context.select<AppState, bool>((s) => s.ready);
     return MaterialApp(
       title: 'Aurum',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(palette),
+      darkTheme: AppTheme.dark(palette),
       themeMode: mode,
+      themeAnimationDuration: const Duration(milliseconds: 450),
+      themeAnimationCurve: Curves.easeOutCubic,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 600),
         child: ready ? const LockGate(child: Shell()) : const _Splash(),

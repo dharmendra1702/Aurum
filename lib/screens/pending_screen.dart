@@ -195,7 +195,7 @@ class _PendingCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
                   decoration: BoxDecoration(
-                    gradient: Pal.goldGrad,
+                    gradient: context.t.grad,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(needsAccount ? 'Pick account' : 'Add',

@@ -93,7 +93,7 @@ class GoldText extends StatelessWidget {
     return ShaderMask(
       blendMode: BlendMode.srcIn,
       shaderCallback: (bounds) =>
-          (dark ? Pal.goldGrad : Pal.goldGradDeep).createShader(bounds),
+          (dark ? context.t.grad : context.t.gradDeep).createShader(bounds),
       child: Text(text, style: style.copyWith(color: Colors.white)),
     );
   }
@@ -297,11 +297,11 @@ class GoldButton extends StatelessWidget {
         height: 54,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: Pal.goldGrad,
+          gradient: context.t.grad,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: Pal.gold.withValues(alpha: 0.28),
+              color: context.t.gold.withValues(alpha: 0.28),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),

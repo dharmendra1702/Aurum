@@ -389,6 +389,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ]),
               group('Appearance', [
+                SizedBox(
+                  height: 112,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final p in AppPalette.values)
+                        _PaletteCard(
+                          palette: p,
+                          dark: Theme.of(context).brightness == Brightness.dark,
+                          selected: s.palette == p,
+                          onTap: () => s.setPalette(p),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -560,6 +576,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// A small live preview of a colour theme.
+class _PaletteCard extends StatelessWidget {
+  const _PaletteCard({
+    required this.palette,
+    required this.dark,
+    required this.selected,
+    required this.onTap,
+  });
+  final AppPalette palette;
+  final bool dark;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = palette.tokens(dark);
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        width: 118,
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: k.bg,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? k.gold : k.line,
+            width: selected ? 2 : 1,
+          ),
+          boxShadow: selected
+              ? [BoxShadow(color: k.gold.withValues(alpha: 0.35), blurRadius: 16)]
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 34,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [k.heroA, k.heroB]),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 8),
+              child: Container(
+                width: 22,
+                height: 6,
+                decoration: BoxDecoration(
+                  gradient: k.grad,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              for (final c in [k.surface2, k.gold, k.gold2])
+                Container(
+                  width: 14,
+                  height: 14,
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                ),
+            ]),
+            const Spacer(),
+            Text(palette.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: k.text, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ],
+        ),
       ),
     );
   }

@@ -481,7 +481,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _Tile(Icons.local_fire_department_rounded, 'Top category',
           '$topCat · ${Fmt.percent(top.value / expense)}', t.gold),
       _Tile(Icons.today_rounded, 'Daily average',
-          s.money(expense / elapsed, compact: true), Pal.champagne),
+          s.money(expense / elapsed, compact: true), t.gold2),
       if (biggest != null)
         _Tile(
             Icons.bolt_rounded,
