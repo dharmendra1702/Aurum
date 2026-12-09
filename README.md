@@ -1,5 +1,7 @@
 # Aurum
 
+[![Build Aurum](https://github.com/dharmendra1702/Aurum/actions/workflows/build.yml/badge.svg)](https://github.com/dharmendra1702/Aurum/actions/workflows/build.yml)
+
 A premium, private, offline-first money tracker for Android, built with Flutter.
 Everything is stored on the device (SQLite). No account, no ads, no tracking.
 
