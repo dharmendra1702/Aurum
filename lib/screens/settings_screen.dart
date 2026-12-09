@@ -54,6 +54,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// With App lock on, files that leave the app (or wipe it) need the phone's lock first.
+  Future<bool> _unlocked() async {
+    final s = context.read<AppState>();
+    if (!s.appLock) return true;
+    final ok = await AppLock.authenticate('Confirm it is you');
+    if (!ok && mounted) toast(context, 'Locked. Could not confirm it is you');
+    return ok;
+  }
+
   Future<void> _toggleLock(AppState s, bool on) async {
     if (!on) {
       if (await AppLock.authenticate('Turn off App lock')) await s.setAppLock(false);
@@ -246,6 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _restore() async {
     final s = context.read<AppState>();
+    if (!await _unlocked()) return;
     final file = await FilePicker.pickFile();
     if (file == null) return;
     final Uint8List bytes = await file.readAsBytes();
@@ -423,20 +433,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: s.appLock,
                   onChanged: (v) => _toggleLock(s, v),
                 ),
+                if (s.appLock) ...[
+                  const SizedBox(height: 4),
+                  Text('LOCK AFTER',
+                      style: TextStyle(
+                          color: t.muted,
+                          fontSize: 11,
+                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final o in const [
+                      [0, 'Right away'],
+                      [20, '20 sec'],
+                      [60, '1 min'],
+                      [300, '5 min'],
+                    ])
+                      ChoiceChip(
+                        label: Text(o[1] as String),
+                        selected: s.lockSecs == o[0],
+                        onSelected: (_) => s.setLockSecs(o[0] as int),
+                      ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                      'While locked, Aurum is hidden from recent apps and screenshots are blocked. Exports, backups, restore and erase also ask for your lock.',
+                      style: TextStyle(color: t.muted, fontSize: 12)),
+                ],
               ]),
               group('Your data', [
                 action(Icons.table_chart_rounded, 'Export CSV',
-                    'Open in Excel or Google Sheets', () => _run(() async {
+                    'Open in Excel or Google Sheets', () async {
+                          if (!await _unlocked()) return;
+                          await _run(() async {
                           await _share(
                               await BackupService.exportCsv(s), 'Aurum transactions');
-                        })),
+                        });
+                        }),
                 action(Icons.data_object_rounded, 'Export JSON',
-                    'Full readable copy of everything', () => _run(() async {
+                    'Full readable copy of everything', () async {
+                          if (!await _unlocked()) return;
+                          await _run(() async {
                           await _share(
                               await BackupService.exportJson(s), 'Aurum data');
-                        })),
+                        });
+                        }),
                 action(Icons.lock_rounded, 'Encrypted backup',
                     'AES-256, protected by your passphrase', () async {
+                  if (!await _unlocked()) return;
                   final pass = await _askPass(confirm: true);
                   if (pass == null) return;
                   await _run(() async {
@@ -448,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'From an .aurum or .json file', _restore),
                 action(Icons.delete_forever_rounded, 'Erase all data',
                     'Wipe everything and start fresh', () async {
+                  if (!await _unlocked()) return;
                   final ok = await _confirm(
                     'Erase everything?',
                     'All accounts, transactions, budgets and goals will be deleted. Export a backup first if unsure.',

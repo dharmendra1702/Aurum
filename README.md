@@ -234,3 +234,20 @@ there is no way to recover a backup without it.
 - **Admin console** (`admin/`): Next.js + Supabase Auth, hosted on Vercel. Manage
   announcements, minimum/latest version, Play Console numbers and feedback. Setup
   steps are in `admin/README.md`.
+
+## Updating the app keeps your data
+
+Your data lives in the app's private database and preferences, which Android keeps
+when an app is updated. Two things make that safe:
+- **Sign every release with the same key.** An update only installs over the old app
+  if both are signed with the same key. Debug-signed CI builds change key per build,
+  so install a real release only after setting the four signing secrets, and keep the
+  keystore backed up. Never lose or change it.
+- **Version numbers only go up.** CI sets the build number from the run number, and
+  database changes are migrations (`onUpgrade` in `lib/data/db.dart`), so new versions
+  add columns and tables without clearing anything. Preferences (lock, tracking mode,
+  theme, currency) are kept too.
+
+Auto-backup is off on purpose (your data never goes to Google). Moving to a new phone
+or reinstalling after uninstalling wipes the data, so use **Encrypted backup** first.
+

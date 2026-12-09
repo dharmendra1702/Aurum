@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../services/screen_secure.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
@@ -40,6 +41,7 @@ class AppState extends ChangeNotifier {
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
   String trackMode = 'unset';
   bool appLock = false;
+  int lockSecs = 20; // 0 = lock as soon as the app is left
   bool smsAuto = false; // add confident matches without asking
   int smsCursor = 0; // newest message already looked at (epoch millis)
   int lastScanAt = 0;
@@ -60,6 +62,7 @@ class AppState extends ChangeNotifier {
     trackMode = _prefs.getString('trackMode') ?? 'unset';
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
+    lockSecs = _prefs.getInt('lockSecs') ?? 20;
     smsCursor = _prefs.getInt('smsCursor') ?? 0;
     lastScanAt = _prefs.getInt('lastScanAt') ?? 0;
     lastScanFound = _prefs.getInt('lastScanFound') ?? 0;
@@ -405,6 +408,13 @@ class AppState extends ChangeNotifier {
   Future<void> setAppLock(bool v) async {
     appLock = v;
     await _prefs.setBool('lock', v);
+    await ScreenSecure.set(v);
+    notifyListeners();
+  }
+
+  Future<void> setLockSecs(int v) async {
+    lockSecs = v;
+    await _prefs.setInt('lockSecs', v);
     notifyListeners();
   }
 

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/shell.dart';
 import 'services/app_lock.dart';
+import 'services/screen_secure.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/common.dart';
@@ -108,7 +109,6 @@ class LockGate extends StatefulWidget {
 }
 
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
-  static const _grace = Duration(seconds: 20);
   bool _locked = false;
   bool _authing = false;
   DateTime? _leftAt;
@@ -118,6 +118,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (context.read<AppState>().appLock) {
+      ScreenSecure.set(true);
       _locked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
     }
@@ -137,9 +138,10 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       final left = _leftAt;
       _leftAt = null;
+      final st = context.read<AppState>();
       if (left != null &&
-          context.read<AppState>().appLock &&
-          DateTime.now().difference(left) > _grace) {
+          st.appLock &&
+          DateTime.now().difference(left) >= Duration(seconds: st.lockSecs)) {
         setState(() => _locked = true);
         _unlock();
       }
