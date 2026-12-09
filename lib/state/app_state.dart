@@ -41,7 +41,7 @@ class AppState extends ChangeNotifier {
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
   String trackMode = 'unset';
   bool appLock = false;
-  int lockSecs = 20; // 0 = lock as soon as the app is left
+  int lockSecs = 0; // 0 = lock as soon as the app is left
   bool smsAuto = false; // add confident matches without asking
   int smsCursor = 0; // newest message already looked at (epoch millis)
   int lastScanAt = 0;
@@ -62,7 +62,7 @@ class AppState extends ChangeNotifier {
     trackMode = _prefs.getString('trackMode') ?? 'unset';
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
-    lockSecs = _prefs.getInt('lockSecs') ?? 20;
+    lockSecs = _prefs.getInt('lockSecs') ?? 0;
     smsCursor = _prefs.getInt('smsCursor') ?? 0;
     lastScanAt = _prefs.getInt('lastScanAt') ?? 0;
     lastScanFound = _prefs.getInt('lastScanFound') ?? 0;

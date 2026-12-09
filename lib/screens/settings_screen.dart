@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config.dart';
 import '../services/app_lock.dart';
 import '../services/backup.dart';
+import '../services/lock_hold.dart';
 import '../services/update_check.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -46,8 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _open(String url) async {
     try {
-      final ok = await launchUrl(Uri.parse(url),
-          mode: LaunchMode.externalApplication);
+      final ok = await LockHold.run(() => launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication));
       if (!ok && mounted) toast(context, 'Could not open the link');
     } catch (_) {
       if (mounted) toast(context, 'Could not open the link');
@@ -144,8 +145,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final body = Uri.encodeComponent(
         'What went wrong?\n\n\n\n---\nApp: $kAppName$v');
     try {
-      final ok = await launchUrl(
-          Uri.parse('mailto:$kSupportEmail?subject=$subject&body=$body'));
+      final ok = await LockHold.run(() => launchUrl(
+          Uri.parse('mailto:$kSupportEmail?subject=$subject&body=$body')));
       if (!ok && mounted) toast(context, 'No email app found. Write to $kSupportEmail');
     } catch (_) {
       if (mounted) toast(context, 'No email app found. Write to $kSupportEmail');
@@ -245,7 +246,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// in the cache folder.
   Future<void> _share(File f, String subject) async {
     try {
-      await Share.shareXFiles([XFile(f.path)], subject: subject);
+      await LockHold.run(() =>
+          Share.shareXFiles([XFile(f.path)], subject: subject));
     } finally {
       try {
         if (await f.exists()) await f.delete();
@@ -256,7 +258,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _restore() async {
     final s = context.read<AppState>();
     if (!await _unlocked()) return;
-    final file = await FilePicker.pickFile();
+    final file = await LockHold.run(() => FilePicker.pickFile());
     if (file == null) return;
     final Uint8List bytes = await file.readAsBytes();
 

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/shell.dart';
 import 'services/app_lock.dart';
+import 'services/lock_hold.dart';
 import 'services/screen_secure.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
@@ -132,7 +133,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_authing) return; // the system prompt itself pauses the app
+    if (_authing || LockHold.active) return; // system prompts pause the app
     if (state == AppLifecycleState.paused) {
       _leftAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {

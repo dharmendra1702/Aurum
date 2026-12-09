@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'lock_hold.dart';
+
 class RawSms {
   final String sender;
   final String body;
@@ -24,7 +26,7 @@ class SmsReader {
 
   static Future<bool> requestPermission() async {
     if (!supported) return false;
-    return (await Permission.sms.request()).isGranted;
+    return (await LockHold.run(() => Permission.sms.request())).isGranted;
   }
 
   static Future<bool> permanentlyDenied() async {
