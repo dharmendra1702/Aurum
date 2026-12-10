@@ -40,3 +40,6 @@ android/key.properties
 # Python caches from tools/
 __pycache__/
 *.pyc
+android/*.jks
+android/aurum-release*
+*.secrets.txt

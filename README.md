@@ -290,3 +290,26 @@ flutter build apk --release --dart-define=AURUM_SMS=false
 Run `flutter run --release --dart-define=AURUM_SMS=false` to install straight over USB.
 The SMS version is meant for Google Play, where the SMS declaration is approved.
 
+## Create your signing key (needed for updates)
+
+Android installs an update over an existing app only if both are signed with the same
+key. Create yours once, on your own computer:
+
+1. Install Android Studio (it includes Java) and Flutter.
+2. In the project folder run `python3 tools/make_keystore.py`
+   (Windows: `python tools\make_keystore.py`).
+3. It writes three files into `android/`: `aurum-release.jks` (the key),
+   `key.properties` (so local builds sign with it) and `aurum-release.secrets.txt`
+   (the four values for GitHub).
+4. Back up `aurum-release.jks` and `aurum-release.secrets.txt` somewhere private right
+   now (password manager or private drive). If you lose them you can never update the app.
+5. Build as usual: `flutter build apk --release --dart-define=AURUM_SMS=false`.
+   The APK is now signed with your key, and every later build installs over it
+   and keeps your data. Always build future versions on a machine that has the key,
+   and raise the version/build number each time.
+6. For GitHub releases, add the four values from the secrets file under Settings,
+   Secrets and variables, Actions. Then `git tag v1.0.1 && git push --tags` publishes
+   signed APKs.
+
+The key files are ignored by git and must never be committed or shared.
+
