@@ -263,5 +263,7 @@ lock, optional on-device SMS tracking, first-launch onboarding.
 Aurum is an independent Flutter app written from scratch. Its feature set is inspired by
 [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet) (GPL-3.0); no Ivy code is used.
 
-Not built yet: home-screen widgets, in-app language switching, drag-to-reorder lists.
+Also: a home-screen widget (amounts hidden unless you opt in), English / Hindi / Telugu
+for the main screens (add more in `lib/l10n/strings.dart`, anything missing shows in
+English), and press-and-hold to reorder accounts and categories.
 
