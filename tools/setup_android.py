@@ -54,7 +54,15 @@ print("Wrote", target.relative_to(root), "(package " + package + ")")
 
 # 2 + 3. Manifest -------------------------------------------------------------
 xml = manifest.read_text(encoding="utf-8")
-if "android.permission.READ_SMS" not in xml:
+if os.environ.get("AURUM_SMS", "1") == "0":
+    # Build without SMS reading: Play Protect will not block side-loading it.
+    xml = re.sub(
+        r'[ \t]*<uses-permission android:name="android.permission.READ_SMS"\s*/>[ \t]*\n?',
+        "",
+        xml,
+    )
+    print("Building WITHOUT SMS reading (READ_SMS removed)")
+elif "android.permission.READ_SMS" not in xml:
     xml = xml.replace(
         "<application",
         '<uses-permission android:name="android.permission.READ_SMS"/>\n    <application',

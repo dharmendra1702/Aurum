@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../config.dart';
 import 'lock_hold.dart';
 
 class RawSms {
@@ -17,7 +18,7 @@ class RawSms {
 class SmsReader {
   static const _channel = MethodChannel('aurum/sms');
 
-  static bool get supported => Platform.isAndroid;
+  static bool get supported => Platform.isAndroid && kSmsEnabled;
 
   static Future<bool> hasPermission() async {
     if (!supported) return false;

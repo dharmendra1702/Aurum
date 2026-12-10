@@ -267,3 +267,26 @@ Also: a home-screen widget (amounts hidden unless you opt in), English / Hindi /
 for the main screens (add more in `lib/l10n/strings.dart`, anything missing shows in
 English), and press-and-hold to reorder accounts and categories.
 
+## Installing on your phone: "App blocked by Play Protect"
+
+Google Play Protect blocks side-loaded apps that ask for SMS access (this is rolled out
+in India and a few other countries). So every build makes **two APKs**:
+
+| File | SMS reading | Installs by hand? |
+|---|---|---|
+| `aurum-<version>.apk` | No (Manual tracking only) | Yes, no warning |
+| `aurum-<version>-sms.apk` | Yes | Play Protect may block it |
+
+To build the no-SMS APK yourself:
+
+```
+flutter create . --org com.dws --project-name aurum --platforms=android
+rm -f test/widget_test.dart
+AURUM_SMS=0 python3 tools/setup_android.py      # Windows: set AURUM_SMS=0 first
+flutter pub get
+flutter build apk --release --dart-define=AURUM_SMS=false
+```
+
+Run `flutter run --release --dart-define=AURUM_SMS=false` to install straight over USB.
+The SMS version is meant for Google Play, where the SMS declaration is approved.
+

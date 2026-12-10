@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../services/sms_reader.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -253,7 +254,8 @@ class _TrackingScreenState extends State<TrackingScreen>
                     'You add every transaction yourself. No permissions needed.',
                 onTap: () => s.setTrackMode('manual'),
               ),
-              const SizedBox(height: 12),
+              if (kSmsEnabled) const SizedBox(height: 12),
+              if (kSmsEnabled)
               _ModeCard(
                 selected: s.smsOn,
                 icon: Icons.sms_rounded,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../config.dart';
 import '../l10n/strings.dart';
 import '../services/csv_import.dart';
 import '../services/screen_secure.dart';
@@ -88,6 +89,10 @@ class AppState extends ChangeNotifier {
     palette = AppPalette.values[
         (_prefs.getInt('palette') ?? 0).clamp(0, AppPalette.values.length - 1)];
     trackMode = _prefs.getString('trackMode') ?? 'unset';
+    if (!kSmsEnabled && trackMode != 'manual') {
+      trackMode = 'manual'; // this build has no SMS reading
+      await _prefs.setString('trackMode', 'manual');
+    }
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
     startDay = (_prefs.getInt('startDay') ?? 1).clamp(1, 28);

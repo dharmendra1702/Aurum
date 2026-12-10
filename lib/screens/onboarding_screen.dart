@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -74,7 +75,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       for (final e in const [
                         [Icons.lock_rounded, 'Private. Everything stays on your phone.'],
                         [Icons.insights_rounded, 'Clear insights, budgets and goals.'],
-                        [Icons.sms_rounded, 'Optional SMS tracking, parsed on the device.'],
+                        if (kSmsEnabled)
+                          [Icons.sms_rounded, 'Optional SMS tracking, parsed on the device.'],
                       ])
                         Padding(
                           padding: const EdgeInsets.only(bottom: 16),
@@ -157,7 +159,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   style: TextStyle(height: 1.4))),
                         ]),
                       ),
-                      const SizedBox(height: 12),
+                      if (kSmsEnabled) const SizedBox(height: 12),
+                      if (kSmsEnabled)
                       AuCard(
                         borderColor: t.gold.withValues(alpha: 0.5),
                         onTap: () async {
