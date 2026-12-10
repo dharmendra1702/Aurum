@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/tx_tile.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -202,7 +203,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
         const SizedBox(height: 10),
         for (var i = 0; i < by.length; i++)
-          Padding(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _drill(context, s, by[i].key),
+            child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(
               children: [
@@ -226,10 +230,35 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       textAlign: TextAlign.right,
                       style: AppText.display(15)),
                 ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right_rounded, size: 18, color: t.muted),
               ],
             ),
           ),
+          ),
       ],
+    );
+  }
+
+  /// Every expense in one category for the month on screen.
+  void _drill(BuildContext context, AppState s, int catId) {
+    final id = catId < 0 ? null : catId;
+    final list = s.inMonth(month)
+        .where((x) => x.type == TxType.expense && x.categoryId == id)
+        .toList();
+    showAuSheet<void>(
+      context,
+      title: s.cat(id)?.name ?? 'Uncategorised',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+              '${list.length} transaction${list.length == 1 ? '' : 's'} · ${s.money(list.fold(0.0, (a, x) => a + x.amount))}',
+              style: TextStyle(color: ctx.t.muted)),
+          const SizedBox(height: 14),
+          for (final x in list) TxTile(tx: x),
+        ],
+      ),
     );
   }
 

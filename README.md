@@ -251,3 +251,17 @@ when an app is updated. Two things make that safe:
 Auto-backup is off on purpose (your data never goes to Google). Moving to a new phone
 or reinstalling after uninstalling wipes the data, so use **Encrypted backup** first.
 
+## Features
+
+Accounts (own currency, include-in-balance) and exchange rates, income / expense /
+transfer, categories you can edit, budgets, goals, planned payments (one time or
+repeating, automatic or Pay / Skip), loans with repayments, reports and search with
+filters, insights with category drill-down, pay-cycle months, hide balance / income,
+CSV import and export, encrypted backup, four colour themes (dark and light), app
+lock, optional on-device SMS tracking, first-launch onboarding.
+
+Aurum is an independent Flutter app written from scratch. Its feature set is inspired by
+[Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet) (GPL-3.0); no Ivy code is used.
+
+Not built yet: home-screen widgets, in-app language switching, drag-to-reorder lists.
+
