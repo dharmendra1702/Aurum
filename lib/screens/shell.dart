@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../l10n/strings.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'add_transaction_sheet.dart';
@@ -125,6 +128,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    context.select<AppState, String>((s) => s.language); // relabel on change
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -138,7 +142,7 @@ class _NavItem extends StatelessWidget {
               child: Icon(icon, size: 24, color: selected ? t.gold : t.muted),
             ),
             const SizedBox(height: 3),
-            Text(label,
+            Text(tr(label),
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

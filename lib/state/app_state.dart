@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 import '../services/csv_import.dart';
 import '../services/screen_secure.dart';
 import '../theme/app_theme.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
 import '../models/models.dart';
 import '../services/sms_parser.dart';
+import '../services/widget_sync.dart';
 import '../services/sms_reader.dart';
 import '../utils/format.dart';
 
@@ -46,6 +48,8 @@ class AppState extends ChangeNotifier {
   int startDay = 1; // day of month a budget period starts (1-28)
   bool hideIncome = false;
   bool onboarded = true;
+  bool widgetAmounts = false; // show amounts on the home-screen widget
+  String language = 'en';
   Map<String, double> rates = {}; // currency symbol -> value of 1 unit in main currency
   bool transfersAsFlow = false; // count transfers as income/expense
 
@@ -87,6 +91,10 @@ class AppState extends ChangeNotifier {
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
     startDay = (_prefs.getInt('startDay') ?? 1).clamp(1, 28);
+    widgetAmounts = _prefs.getBool('widgetAmounts') ?? false;
+    language = _prefs.getString('lang') ?? 'en';
+    if (!L10n.names.containsKey(language)) language = 'en';
+    L10n.code = language;
     hideIncome = _prefs.getBool('hideIncome') ?? false;
     transfersAsFlow = _prefs.getBool('transfersAsFlow') ?? false;
     lockSecs = _prefs.getInt('lockSecs') ?? 0;
@@ -100,6 +108,7 @@ class AppState extends ChangeNotifier {
     await _load();
     await runRecurring();
     ready = true;
+    _syncWidget();
     notifyListeners();
     unawaited(scanSms());
   }
@@ -159,8 +168,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    accounts = (await _db.all('accounts')).map(Account.fromMap).toList();
-    categories = (await _db.all('categories')).map(Category.fromMap).toList();
+    accounts = _sorted((await _db.all('accounts')).map(Account.fromMap).toList(),
+        'accOrder', (a) => a.id);
+    categories = _sorted(
+        (await _db.all('categories')).map(Category.fromMap).toList(),
+        'catOrder',
+        (c) => c.id);
     txs = (await _db.all('transactions')).map(TxItem.fromMap).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     budgets = (await _db.all('budgets')).map(Budget.fromMap).toList();
@@ -180,6 +193,77 @@ class AppState extends ChangeNotifier {
 
   Future<void> _reload() async {
     await _load();
+    notifyListeners();
+    _syncWidget();
+  }
+
+  // ───────────────────────── widget, order, language ─────────────────────────
+
+  /// Pushes the widget text. Amounts stay hidden unless the person opts in,
+  /// because a widget is visible without unlocking the app.
+  void _syncWidget() {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month);
+    final show = widgetAmounts && !hideBalance;
+    WidgetSync.push(
+      amount: show ? Fmt.money(total(TxType.expense, month), currency) : 'Aurum',
+      sub: show
+          ? 'spent this month · ${Fmt.money(totalBalance, currency)} total'
+          : 'Tap to add a transaction',
+      accent: palette.tokens(true).gold.toARGB32(),
+    );
+  }
+
+  Future<void> setWidgetAmounts(bool v) async {
+    widgetAmounts = v;
+    await _prefs.setBool('widgetAmounts', v);
+    notifyListeners();
+    _syncWidget();
+  }
+
+  Future<void> setLanguage(String code) async {
+    if (!L10n.names.containsKey(code)) return;
+    language = code;
+    L10n.code = code;
+    await _prefs.setString('lang', code);
+    notifyListeners();
+  }
+
+  List<int> _order(String key) {
+    try {
+      return (jsonDecode(_prefs.getString(key) ?? '[]') as List).cast<int>();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  List<T> _sorted<T>(List<T> l, String key, int? Function(T) id) {
+    final order = _order(key);
+    final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+    final out = [...l];
+    out.sort((a, b) {
+      final c = (rank[id(a)] ?? 1 << 30).compareTo(rank[id(b)] ?? 1 << 30);
+      return c != 0 ? c : (id(a) ?? 0).compareTo(id(b) ?? 0);
+    });
+    return out;
+  }
+
+  Future<void> reorderAccounts(int oldI, int newI) async {
+    if (newI > oldI) newI--;
+    final a = accounts.removeAt(oldI);
+    accounts.insert(newI, a);
+    await _prefs.setString('accOrder', jsonEncode([for (final x in accounts) x.id]));
+    notifyListeners();
+  }
+
+  Future<void> reorderCategories(bool income, int oldI, int newI) async {
+    if (newI > oldI) newI--;
+    final mine = categoriesFor(income);
+    final other = categories.where((c) => c.isIncome != income).toList();
+    final c = mine.removeAt(oldI);
+    mine.insert(newI, c);
+    categories = income ? [...other, ...mine] : [...mine, ...other];
+    await _prefs.setString('catOrder', jsonEncode([for (final x in categories) x.id]));
     notifyListeners();
   }
 
@@ -622,6 +706,7 @@ class AppState extends ChangeNotifier {
     hideBalance = v;
     await _prefs.setBool('hide', v);
     notifyListeners();
+    _syncWidget();
   }
 
   Future<void> setAppLock(bool v) async {
@@ -715,6 +800,7 @@ class AppState extends ChangeNotifier {
     palette = p;
     await _prefs.setInt('palette', p.index);
     notifyListeners();
+    _syncWidget();
   }
 
   Future<void> setTheme(ThemeMode m) async {

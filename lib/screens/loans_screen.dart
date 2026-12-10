@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -20,7 +21,7 @@ class LoansScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('Loans', style: AppText.display(24)),
+        title: Text(tr('Loans'), style: AppText.display(24)),
         actions: [
           IconButton(
             onPressed: () => showLoanSheet(context),

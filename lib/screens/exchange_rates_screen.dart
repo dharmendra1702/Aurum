@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -18,7 +19,7 @@ class ExchangeRatesScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('Exchange rates', style: AppText.display(24)),
+        title: Text(tr('Exchange rates'), style: AppText.display(24)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),

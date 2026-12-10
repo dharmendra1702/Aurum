@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -29,8 +29,16 @@ class CategoriesScreen extends StatelessWidget {
                     letterSpacing: 1.4,
                     fontWeight: FontWeight.w700)),
           ),
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            onReorder: (o, n) => s.reorderCategories(income, o, n),
+            proxyDecorator: (child, _, __) =>
+                Material(color: Colors.transparent, child: child),
+            children: [
           for (var i = 0; i < list.length; i++)
             Padding(
+              key: ValueKey('cat-${list[i].id}'),
               padding: const EdgeInsets.only(bottom: 10),
               child: AuCard(
                 padding:
@@ -57,8 +65,10 @@ class CategoriesScreen extends StatelessWidget {
                     Icon(Icons.edit_rounded, size: 18, color: t.muted),
                   ],
                 ),
-              ).animate().fadeIn(delay: (30 * i).ms).slideX(begin: 0.04),
+              ),
             ),
+            ],
+          ),
         ],
       );
     }
@@ -67,7 +77,7 @@ class CategoriesScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('Categories', style: AppText.display(24)),
+        title: Text(tr('Categories'), style: AppText.display(24)),
         actions: [
           IconButton(
             onPressed: () => showCategorySheet(context),

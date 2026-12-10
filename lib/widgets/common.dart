@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../l10n/strings.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 
@@ -139,7 +140,7 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 26, 4, 12),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: AppText.display(20))),
+          Expanded(child: Text(tr(title), style: AppText.display(20))),
           if (action != null)
             GestureDetector(
               onTap: onAction,

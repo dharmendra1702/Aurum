@@ -73,6 +73,25 @@ for perm in ("android.permission.INTERNET", "android.permission.USE_BIOMETRIC"):
         )
         print("Added", perm)
 
+widget_src = patch / "AurumWidgetProvider.kt"
+if widget_src.exists():
+    (target.parent / "AurumWidgetProvider.kt").write_text(
+        widget_src.read_text(encoding="utf-8").replace("__PKG__", package),
+        encoding="utf-8",
+    )
+    if "AurumWidgetProvider" not in xml:
+        receiver = (
+            '    <receiver android:name="' + package + '.AurumWidgetProvider" android:exported="false">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>\n'
+            '            </intent-filter>\n'
+            '            <meta-data android:name="android.appwidget.provider" '
+            'android:resource="@xml/aurum_widget_info"/>\n'
+            '        </receiver>\n    '
+        )
+        xml = xml.replace("</application>", receiver + "</application>", 1)
+        print("Added home-screen widget")
+
 xml = re.sub(r'android:label="[^"]*"', 'android:label="Aurum"', xml, count=1)
 if "android:allowBackup" not in xml:
     xml = xml.replace("<application", '<application\n        android:allowBackup="false"', 1)

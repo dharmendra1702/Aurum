@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -19,7 +20,7 @@ class AccountsScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: t.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('Accounts', style: AppText.display(24)),
+        title: Text(tr('Accounts'), style: AppText.display(24)),
         actions: [
           IconButton(
             onPressed: () => showAccountSheet(context),
@@ -65,14 +66,26 @@ class AccountsScreen extends StatelessWidget {
             ),
           ).animate().fadeIn(duration: 450.ms).slideY(begin: 0.06),
           const SizedBox(height: 18),
-          for (var i = 0; i < s.accounts.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _AccountTile(account: s.accounts[i])
-                  .animate()
-                  .fadeIn(delay: (80 + i * 60).ms, duration: 400.ms)
-                  .slideY(begin: 0.06),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('Press and hold an account to reorder',
+                style: TextStyle(color: t.muted, fontSize: 12)),
+          ),
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            onReorder: s.reorderAccounts,
+            proxyDecorator: (child, _, __) =>
+                Material(color: Colors.transparent, child: child),
+            children: [
+              for (final a in s.accounts)
+                Padding(
+                  key: ValueKey('acc-${a.id}'),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _AccountTile(account: a),
+                ),
+            ],
+          ),
         ],
       ),
     );

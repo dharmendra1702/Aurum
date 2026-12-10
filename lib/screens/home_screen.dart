@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/strings.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -20,9 +21,9 @@ class HomeScreen extends StatelessWidget {
   String _greeting() {
     final h = DateTime.now().hour;
     if (h < 5) return 'Late night';
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (h < 12) return tr('Good morning');
+    if (h < 17) return tr('Good afternoon');
+    return tr('Good evening');
   }
 
   @override
@@ -338,7 +339,7 @@ class _BalanceCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text('TOTAL BALANCE',
+                    Text(tr('TOTAL BALANCE'),
                         style: TextStyle(
                             color: soft,
                             fontSize: 11.5,
@@ -429,7 +430,7 @@ class _Flow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label,
+              Text(tr(label),
                   style: const TextStyle(color: Color(0xFF9A958A), fontSize: 12)),
               const SizedBox(height: 2),
               Text(value,

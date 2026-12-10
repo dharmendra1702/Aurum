@@ -22,6 +22,22 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aurum/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    AurumWidgetProvider.save(
+                        applicationContext,
+                        call.argument<String>("title") ?: "AURUM",
+                        call.argument<String>("amount") ?: "Aurum",
+                        call.argument<String>("sub") ?: "",
+                        (call.argument<Number>("accent") ?: 0xFFD4AF37).toInt()
+                    )
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         // Hides Aurum from the recent-apps view and blocks screenshots while App lock is on.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aurum/secure")
             .setMethodCallHandler { call, result ->

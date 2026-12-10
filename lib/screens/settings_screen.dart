@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/strings.dart';
 import '../config.dart';
 import '../services/app_lock.dart';
 import '../services/backup.dart';
@@ -313,7 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                child: Text(title.toUpperCase(),
+                child: Text(tr(title).toUpperCase(),
                     style: TextStyle(
                         color: t.muted,
                         fontSize: 11.5,
@@ -407,6 +408,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                   ],
                 ),
+              ]),
+              group('Language', [
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final e in L10n.names.entries)
+                    AuChip(
+                      label: e.value,
+                      selected: s.language == e.key,
+                      onTap: () => s.setLanguage(e.key),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                    'Main screens and menus are translated. Everything else stays in English for now.',
+                    style: TextStyle(color: t.muted, fontSize: 12)),
               ]),
               group('Appearance', [
                 SizedBox(
@@ -508,6 +523,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: TextStyle(color: t.muted, fontSize: 12.5)),
                   value: s.appLock,
                   onChanged: (v) => _toggleLock(s, v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Amounts on home-screen widget',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(
+                      'Off by default. Anyone who sees your home screen could read them',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: s.widgetAmounts,
+                  onChanged: s.setWidgetAmounts,
                 ),
                 if (s.appLock) ...[
                   const SizedBox(height: 4),
