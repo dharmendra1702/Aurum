@@ -555,7 +555,7 @@ class AppState extends ChangeNotifier {
         date: r.date.millisecondsSinceEpoch,
       );
       final key = '${tx.date ~/ 60000}|${tx.amount}|${tx.accountId}|${tx.note}';
-      if (!seen.add(key)) continue;
+      if (seen.contains(key)) continue; // already in Aurum before this import
       await _db.insert('transactions', tx.toMap());
       added++;
     }

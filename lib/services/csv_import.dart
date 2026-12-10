@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
@@ -23,6 +26,23 @@ class CsvRow {
 
 /// Reads Aurum's CSV export (and similar files with the same column names).
 class CsvImport {
+  /// Turns file bytes into text. Ivy Wallet saves UTF-16 with a byte-order mark;
+  /// other apps use UTF-8.
+  static String decode(Uint8List b) {
+    if (b.length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return _utf16(b, 2, true);
+    if (b.length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return _utf16(b, 2, false);
+    final start = (b.length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) ? 3 : 0;
+    return utf8.decode(b.sublist(start), allowMalformed: true);
+  }
+
+  static String _utf16(Uint8List b, int from, bool bigEndian) {
+    final units = <int>[];
+    for (var i = from; i + 1 < b.length; i += 2) {
+      units.add(bigEndian ? (b[i] << 8) | b[i + 1] : (b[i + 1] << 8) | b[i]);
+    }
+    return String.fromCharCodes(units);
+  }
+
   /// Splits CSV text into rows, honouring quotes and doubled quotes.
   static List<List<String>> split(String text) {
     final rows = <List<String>>[];
@@ -109,7 +129,9 @@ class CsvImport {
     final cAcc = col(['account']);
     final cTo = col(['to account', 'to_account']);
     final cCat = col(['category']);
-    final cNote = col(['note', 'notes', 'description', 'title']);
+    final cNote = col(['note', 'notes', 'title', 'description']);
+    final cDesc = col(['description']); // Ivy keeps a second text field
+    final cTransfer = col(['transfer amount']); // Ivy: transfers carry their amount here
     if (cDate < 0 || cType < 0 || cAmt < 0) return const [];
 
     String at(List<String> r, int i) =>
@@ -122,8 +144,14 @@ class CsvImport {
     for (final r in all.skip(1)) {
       final d = _date(at(r, cDate));
       final t = _type(at(r, cType));
-      final a = double.tryParse(at(r, cAmt).replaceAll(',', ''))?.abs();
+      var a = double.tryParse(at(r, cAmt).replaceAll(',', ''))?.abs();
+      if (t == TxType.transfer && (a == null || a <= 0)) {
+        a = double.tryParse(at(r, cTransfer).replaceAll(',', ''))?.abs();
+      }
       if (d == null || t == null || a == null || a <= 0) continue;
+      var note = clean(at(r, cNote));
+      final desc = cDesc >= 0 && cDesc != cNote ? clean(at(r, cDesc)) : '';
+      if (desc.isNotEmpty) note = note.isEmpty ? desc : '$note · $desc';
       out.add(CsvRow(
         date: d,
         type: t,
@@ -131,7 +159,7 @@ class CsvImport {
         account: clean(at(r, cAcc)),
         toAccount: clean(at(r, cTo)),
         category: clean(at(r, cCat)),
-        note: clean(at(r, cNote)),
+        note: note,
       ));
       if (out.length >= 20000) break;
     }

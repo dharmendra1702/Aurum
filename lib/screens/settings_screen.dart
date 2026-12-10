@@ -13,6 +13,7 @@ import '../l10n/strings.dart';
 import '../config.dart';
 import '../services/app_lock.dart';
 import '../services/backup.dart';
+import '../services/csv_import.dart';
 import '../services/lock_hold.dart';
 import '../services/update_check.dart';
 import '../state/app_state.dart';
@@ -268,7 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     await _run(() async {
-      final n = await s.importCsv(utf8.decode(bytes, allowMalformed: true));
+      final n = await s.importCsv(CsvImport.decode(bytes));
       if (mounted) {
         toast(context,
             n == 0 ? 'Nothing new to import' : 'Imported $n transactions');
