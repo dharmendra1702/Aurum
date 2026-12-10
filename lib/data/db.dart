@@ -28,14 +28,21 @@ class AppDb {
     'CREATE TABLE loan_records(id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL, amount REAL NOT NULL, date INTEGER NOT NULL, note TEXT)',
   ];
 
+  /// Columns added in version 4.
+  static const _v4 = [
+    'ALTER TABLE accounts ADD COLUMN currency TEXT',
+    'ALTER TABLE accounts ADD COLUMN in_balance INTEGER NOT NULL DEFAULT 1',
+    'ALTER TABLE recurring ADD COLUMN auto INTEGER NOT NULL DEFAULT 1',
+  ];
+
   static const _schema = [
-    'CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, initial REAL NOT NULL, color INTEGER NOT NULL, hint TEXT)',
+    'CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL, initial REAL NOT NULL, color INTEGER NOT NULL, hint TEXT, currency TEXT, in_balance INTEGER NOT NULL DEFAULT 1)',
     'CREATE TABLE categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon TEXT NOT NULL, color INTEGER NOT NULL, income INTEGER NOT NULL)',
     'CREATE TABLE transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL, account_id INTEGER NOT NULL, to_account_id INTEGER, category_id INTEGER, note TEXT, date INTEGER NOT NULL, src INTEGER NOT NULL DEFAULT 0)',
     'CREATE INDEX idx_tx_date ON transactions(date)',
     'CREATE TABLE budgets(id INTEGER PRIMARY KEY AUTOINCREMENT, category_id INTEGER, cap REAL NOT NULL)',
     'CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, target REAL NOT NULL, saved REAL NOT NULL, color INTEGER NOT NULL)',
-    'CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL, account_id INTEGER NOT NULL, category_id INTEGER, note TEXT, every TEXT NOT NULL, next INTEGER NOT NULL)',
+    'CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL, account_id INTEGER NOT NULL, category_id INTEGER, note TEXT, every TEXT NOT NULL, next INTEGER NOT NULL, auto INTEGER NOT NULL DEFAULT 1)',
     ..._smsTables,
     ..._loanTables,
   ];
@@ -48,7 +55,7 @@ class AppDb {
     final path = p.join(await getDatabasesPath(), 'aurum.db');
     return openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: (db, v) async {
         for (final sql in _schema) {
           await db.execute(sql);
@@ -60,6 +67,11 @@ class AppDb {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN src INTEGER NOT NULL DEFAULT 0');
           for (final sql in _smsTables) {
+            await db.execute(sql);
+          }
+        }
+        if (from < 4) {
+          for (final sql in _v4) {
             await db.execute(sql);
           }
         }
@@ -87,6 +99,10 @@ class AppDb {
           conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     await batch.commit(noResult: true);
+  }
+
+  Future<void> exec(String sql, [List<Object?> args = const []]) async {
+    await (await _db).execute(sql, args);
   }
 
   Future<void> clearTable(String table) async {

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../services/csv_import.dart';
 import '../services/screen_secure.dart';
 import '../theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +45,8 @@ class AppState extends ChangeNotifier {
   AppPalette palette = AppPalette.gold;
   int startDay = 1; // day of month a budget period starts (1-28)
   bool hideIncome = false;
+  bool onboarded = true;
+  Map<String, double> rates = {}; // currency symbol -> value of 1 unit in main currency
   bool transfersAsFlow = false; // count transfers as income/expense
 
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
@@ -61,6 +65,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    // People who already had Aurum before onboarding existed skip it.
+    onboarded = _prefs.getBool('onboarded') ?? _prefs.containsKey('seeded');
+    try {
+      final raw = _prefs.getString('rates');
+      if (raw != null) {
+        rates = {
+          for (final e in (jsonDecode(raw) as Map).entries)
+            e.key as String: (e.value as num).toDouble(),
+        };
+      }
+    } catch (_) {}
     currency = _prefs.getString('currency') ?? '₹';
     userName = _prefs.getString('name') ?? '';
     hideBalance = _prefs.getBool('hide') ?? false;
@@ -204,8 +219,39 @@ class AppState extends ChangeNotifier {
     return b;
   }
 
-  double get totalBalance =>
-      accounts.fold(0.0, (sum, a) => sum + balanceOf(a));
+  double get totalBalance => accounts
+      .where((a) => a.inBalance)
+      .fold(0.0, (sum, a) => sum + toBase(balanceOf(a), a.currency));
+
+  /// Converts [v] from a foreign currency symbol into the main currency.
+  double toBase(double v, String? cur) {
+    if (cur == null || cur.isEmpty || cur == currency) return v;
+    return v * (rates[cur] ?? 1);
+  }
+
+  double _amt(TxItem t) => toBase(t.amount, acc(t.accountId)?.currency);
+
+  /// Formats [v] in an account's own currency.
+  String moneyIn(double v, String? cur, {bool compact = false}) {
+    if (hideBalance) return '${(cur == null || cur.isEmpty) ? currency : cur}••••';
+    return Fmt.money(v, (cur == null || cur.isEmpty) ? currency : cur,
+        compact: compact);
+  }
+
+  /// Currencies used by accounts that differ from the main one.
+  List<String> get foreignCurrencies => {
+        for (final a in accounts)
+          if (a.currency != null &&
+              a.currency!.isNotEmpty &&
+              a.currency != currency)
+            a.currency!,
+      }.toList();
+
+  Future<void> setRate(String cur, double v) async {
+    rates[cur] = v;
+    await _prefs.setString('rates', jsonEncode(rates));
+    notifyListeners();
+  }
 
   /// A "month" runs from [startDay] to the day before [startDay] next month.
   DateTime periodStart(DateTime m) => DateTime(m.year, m.month, startDay);
@@ -226,7 +272,7 @@ class AppState extends ChangeNotifier {
           (transfersAsFlow &&
               t.type == TxType.transfer &&
               type != TxType.transfer)) {
-        sum += t.amount;
+        sum += _amt(t);
       }
     }
     return sum;
@@ -238,7 +284,7 @@ class AppState extends ChangeNotifier {
     for (final t in txs) {
       if (t.type != TxType.expense || !inPeriod(t.date, month)) continue;
       final k = t.categoryId ?? -1;
-      out[k] = (out[k] ?? 0) + t.amount;
+      out[k] = (out[k] ?? 0) + _amt(t);
     }
     return out;
   }
@@ -250,7 +296,7 @@ class AppState extends ChangeNotifier {
     for (final t in txs) {
       if (t.type != TxType.expense || !inPeriod(t.date, month)) continue;
       final i = t.dateTime.difference(start).inDays;
-      out[i.clamp(0, days - 1)] += t.amount;
+      out[i.clamp(0, days - 1)] += _amt(t);
     }
     return out;
   }
@@ -338,6 +384,96 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
+  Future<void> deleteCategory(int id) async {
+    await _db.exec('UPDATE transactions SET category_id = NULL WHERE category_id = ?', [id]);
+    await _db.exec('UPDATE recurring SET category_id = NULL WHERE category_id = ?', [id]);
+    await _db.exec('UPDATE pending SET category_id = NULL WHERE category_id = ?', [id]);
+    await _db.deleteWhere('budgets', 'category_id = ?', [id]);
+    await _db.deleteWhere('merchant_rules', 'category_id = ?', [id]);
+    await _db.delete('categories', id);
+    await _reload();
+  }
+
+  // ───────────────────────── CSV import ─────────────────────────
+
+  /// Imports an Aurum-style CSV (Date, Type, Amount, Account, To Account,
+  /// Category, Note). Unknown accounts and categories are created. Returns
+  /// how many rows were added; rows already present are skipped.
+  Future<int> importCsv(String text) async {
+    final rows = CsvImport.parse(text, defaultCurrency: currency);
+    final accByName = {for (final a in accounts) a.name.toLowerCase(): a};
+    final catByKey = {
+      for (final c in categories) '${c.isIncome}|${c.name.toLowerCase()}': c,
+    };
+    final seen = {
+      for (final t in txs)
+        '${t.date ~/ 60000}|${t.amount}|${t.accountId}|${t.note}',
+    };
+    var added = 0;
+    var swatch = accounts.length;
+    Future<Account> account(String name) async {
+      final key = name.toLowerCase();
+      final have = accByName[key];
+      if (have != null) return have;
+      final id = await _db.insert(
+          'accounts',
+          Account(
+            name: name,
+            kind: 'bank',
+            initial: 0,
+            color: Pal.swatches[swatch++ % Pal.swatches.length],
+          ).toMap());
+      final made = Account(
+          id: id,
+          name: name,
+          kind: 'bank',
+          initial: 0,
+          color: Pal.swatches[(swatch - 1) % Pal.swatches.length]);
+      accByName[key] = made;
+      return made;
+    }
+
+    Future<int?> category(String name, bool income) async {
+      if (name.isEmpty) return null;
+      final key = '$income|${name.toLowerCase()}';
+      final have = catByKey[key];
+      if (have != null) return have.id;
+      final c = Category(
+          name: name,
+          icon: 'other',
+          color: Pal.swatches[catByKey.length % Pal.swatches.length],
+          isIncome: income);
+      final id = await _db.insert('categories', c.toMap());
+      catByKey[key] = Category(
+          id: id, name: name, icon: 'other', color: c.color, isIncome: income);
+      return id;
+    }
+
+    for (final r in rows) {
+      final a = await account(r.account.isEmpty ? 'Imported' : r.account);
+      final to = r.type == TxType.transfer && r.toAccount.isNotEmpty
+          ? await account(r.toAccount)
+          : null;
+      final tx = TxItem(
+        type: r.type,
+        amount: r.amount,
+        accountId: a.id!,
+        toAccountId: to?.id,
+        categoryId: r.type == TxType.transfer
+            ? null
+            : await category(r.category, r.type == TxType.income),
+        note: r.note,
+        date: r.date.millisecondsSinceEpoch,
+      );
+      final key = '${tx.date ~/ 60000}|${tx.amount}|${tx.accountId}|${tx.note}';
+      if (!seen.add(key)) continue;
+      await _db.insert('transactions', tx.toMap());
+      added++;
+    }
+    await _reload();
+    return added;
+  }
+
   // ───────────────────────── budgets / goals / recurring ─────────────────────────
 
   Future<void> saveBudget(Budget b) async {
@@ -382,6 +518,47 @@ class AppState extends ChangeNotifier {
     await runRecurring();
   }
 
+  /// Planned payments that ask first and are now due.
+  List<Recurring> get duePlanned {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return recurring.where((r) => !r.auto && r.next <= now).toList()
+      ..sort((a, b) => a.next.compareTo(b.next));
+  }
+
+  Future<void> payPlanned(Recurring r) async {
+    await _db.insert(
+      'transactions',
+      TxItem(
+        type: r.type,
+        amount: r.amount,
+        accountId: r.accountId,
+        categoryId: r.categoryId,
+        note: r.note,
+        date: DateTime.now().millisecondsSinceEpoch,
+      ).toMap(),
+    );
+    await _advancePlanned(r);
+  }
+
+  Future<void> skipPlanned(Recurring r) => _advancePlanned(r);
+
+  Future<void> _advancePlanned(Recurring r) async {
+    if (r.every == 'once') {
+      await _db.delete('recurring', r.id!);
+    } else {
+      final now = DateTime.now();
+      var n = DateTime.fromMillisecondsSinceEpoch(r.next);
+      var g = 0;
+      do {
+        n = nextDate(n, r.every);
+        g++;
+      } while (!n.isAfter(now) && g < 400);
+      await _db.update(
+          'recurring', r.copyWith(next: n.millisecondsSinceEpoch).toMap());
+    }
+    await _reload();
+  }
+
   Future<void> deleteRecurring(int id) async {
     await _db.delete('recurring', id);
     await _reload();
@@ -392,6 +569,7 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     var changed = false;
     for (final r in List<Recurring>.from(recurring)) {
+      if (!r.auto) continue; // waits for Pay / Skip
       var next = DateTime.fromMillisecondsSinceEpoch(r.next);
       var guard = 0;
       var moved = false;
@@ -407,6 +585,11 @@ class AppState extends ChangeNotifier {
             date: next.millisecondsSinceEpoch,
           ).toMap(),
         );
+        if (r.every == 'once') {
+          await _db.delete('recurring', r.id!);
+          changed = true;
+          break;
+        }
         next = nextDate(next, r.every);
         guard++;
         moved = true;
@@ -451,6 +634,12 @@ class AppState extends ChangeNotifier {
   Future<void> setLockSecs(int v) async {
     lockSecs = v;
     await _prefs.setInt('lockSecs', v);
+    notifyListeners();
+  }
+
+  Future<void> setOnboarded() async {
+    onboarded = true;
+    await _prefs.setBool('onboarded', true);
     notifyListeners();
   }
 

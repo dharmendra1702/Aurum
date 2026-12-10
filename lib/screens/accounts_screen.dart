@@ -117,7 +117,7 @@ class _AccountTile extends StatelessWidget {
               ],
             ),
           ),
-          Text(s.money(bal),
+          Text(s.moneyIn(bal, a.currency),
               style: AppText.display(20,
                   color: bal < 0 ? Pal.expense : t.text)),
         ],
@@ -131,6 +131,8 @@ Future<void> showAccountSheet(BuildContext context, {Account? edit}) {
   final initial = TextEditingController(
       text: edit == null || edit.initial == 0 ? '' : edit.initial.toString());
   final hint = TextEditingController(text: edit?.hint ?? '');
+  final cur = TextEditingController(text: edit?.currency ?? '');
+  var inBalance = edit?.inBalance ?? true;
   var kind = edit?.kind ?? 'bank';
   var color = edit?.color ?? Pal.swatches[1];
   const kinds = ['cash', 'bank', 'card', 'wallet', 'savings'];
@@ -166,7 +168,24 @@ Future<void> showAccountSheet(BuildContext context, {Account? edit}) {
               prefixIcon: Icon(Icons.sms_rounded),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          TextField(
+            controller: cur,
+            maxLength: 5,
+            decoration: const InputDecoration(
+              hintText: 'Currency symbol (empty = main currency)',
+              counterText: '',
+              prefixIcon: Icon(Icons.currency_exchange_rounded),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include in total balance',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            value: inBalance,
+            onChanged: (v) => setS(() => inBalance = v),
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -204,6 +223,8 @@ Future<void> showAccountSheet(BuildContext context, {Account? edit}) {
                     initial: double.tryParse(initial.text.trim()) ?? 0,
                     color: color,
                     hint: h.isEmpty ? null : h,
+                    currency: cur.text.trim().isEmpty ? null : cur.text.trim(),
+                    inBalance: inBalance,
                   ));
               nav.pop();
             },

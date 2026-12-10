@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import 'screens/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'services/app_lock.dart';
 import 'services/lock_hold.dart';
@@ -57,6 +58,7 @@ class _AurumAppState extends State<AurumApp> with WidgetsBindingObserver {
     final mode = context.select<AppState, ThemeMode>((s) => s.themeMode);
     final palette = context.select<AppState, AppPalette>((s) => s.palette);
     final ready = context.select<AppState, bool>((s) => s.ready);
+    final onboarded = context.select<AppState, bool>((s) => s.onboarded);
     return MaterialApp(
       title: 'Aurum',
       debugShowCheckedModeBanner: false,
@@ -67,7 +69,11 @@ class _AurumAppState extends State<AurumApp> with WidgetsBindingObserver {
       themeAnimationCurve: Curves.easeOutCubic,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 600),
-        child: ready ? const LockGate(child: Shell()) : const _Splash(),
+        child: !ready
+            ? const _Splash()
+            : (onboarded
+                ? const LockGate(child: Shell())
+                : const OnboardingScreen()),
       ),
     );
   }

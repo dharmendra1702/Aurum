@@ -129,7 +129,7 @@ class HomeScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Text(s.money(s.balanceOf(a)),
+                        Text(s.moneyIn(s.balanceOf(a), a.currency),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.display(20)),

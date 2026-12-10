@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -253,6 +254,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (await f.exists()) await f.delete();
       } catch (_) {}
     }
+  }
+
+  Future<void> _importCsv() async {
+    final s = context.read<AppState>();
+    if (!await _unlocked()) return;
+    final file = await LockHold.run(() => FilePicker.pickFile());
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 20 * 1024 * 1024) {
+      if (mounted) toast(context, 'That file is too large');
+      return;
+    }
+    await _run(() async {
+      final n = await s.importCsv(utf8.decode(bytes, allowMalformed: true));
+      if (mounted) {
+        toast(context,
+            n == 0 ? 'Nothing new to import' : 'Imported $n transactions');
+      }
+    });
   }
 
   Future<void> _restore() async {
@@ -544,6 +564,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'Aurum backup');
                   });
                 }),
+                action(Icons.file_download_rounded, 'Import CSV',
+                    'Add transactions from an Aurum or similar CSV',
+                    _importCsv),
                 action(Icons.restore_rounded, 'Restore backup',
                     'From an .aurum or .json file', _restore),
                 action(Icons.delete_forever_rounded, 'Erase all data',

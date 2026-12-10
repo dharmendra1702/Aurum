@@ -12,6 +12,12 @@ class Account {
   /// Last 4 digits of the account or card number, used to match SMS alerts.
   final String? hint;
 
+  /// Currency symbol for this account; null means the app's main currency.
+  final String? currency;
+
+  /// Whether the balance counts towards the total net worth.
+  final bool inBalance;
+
   const Account({
     this.id,
     required this.name,
@@ -19,6 +25,8 @@ class Account {
     required this.initial,
     required this.color,
     this.hint,
+    this.currency,
+    this.inBalance = true,
   });
 
   Color get colorValue => Color(color);
@@ -30,6 +38,8 @@ class Account {
         initial: initial,
         color: color,
         hint: h,
+        currency: currency,
+        inBalance: inBalance,
       );
 
   Map<String, Object?> toMap() => {
@@ -39,6 +49,8 @@ class Account {
         'initial': initial,
         'color': color,
         'hint': hint,
+        'currency': currency,
+        'in_balance': inBalance ? 1 : 0,
       };
 
   factory Account.fromMap(Map<String, Object?> m) => Account(
@@ -48,6 +60,8 @@ class Account {
         initial: (m['initial'] as num).toDouble(),
         color: m['color'] as int,
         hint: m['hint'] as String?,
+        currency: m['currency'] as String?,
+        inBalance: ((m['in_balance'] as int?) ?? 1) == 1,
       );
 }
 
@@ -284,8 +298,9 @@ class Recurring {
   final int accountId;
   final int? categoryId;
   final String note;
-  final String every; // daily | weekly | monthly
+  final String every; // once | daily | weekly | monthly
   final int next; // epoch millis of next occurrence
+  final bool auto; // post by itself; false = ask me (Pay / Skip)
 
   const Recurring({
     this.id,
@@ -296,6 +311,7 @@ class Recurring {
     this.note = '',
     required this.every,
     required this.next,
+    this.auto = true,
   });
 
   Recurring copyWith({int? next}) => Recurring(
@@ -307,6 +323,7 @@ class Recurring {
         note: note,
         every: every,
         next: next ?? this.next,
+        auto: auto,
       );
 
   Map<String, Object?> toMap() => {
@@ -318,6 +335,7 @@ class Recurring {
         'note': note,
         'every': every,
         'next': next,
+        'auto': auto ? 1 : 0,
       };
 
   factory Recurring.fromMap(Map<String, Object?> m) => Recurring(
@@ -329,6 +347,7 @@ class Recurring {
         note: (m['note'] as String?) ?? '',
         every: m['every'] as String,
         next: m['next'] as int,
+        auto: ((m['auto'] as int?) ?? 1) == 1,
       );
 }
 

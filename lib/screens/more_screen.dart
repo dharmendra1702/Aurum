@@ -7,6 +7,8 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'accounts_screen.dart';
 import 'budgets_screen.dart';
+import 'categories_screen.dart';
+import 'exchange_rates_screen.dart';
 import 'loans_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -80,9 +82,16 @@ class MoreScreen extends StatelessWidget {
               'Monthly limits by category', const BudgetsScreen(), 1),
           item(Icons.flag_rounded, 'Goals', 'Save towards what matters',
               const BudgetsScreen(initialTab: 1), 2),
-          item(Icons.autorenew_rounded, 'Recurring',
-              'Bills and income that post themselves',
+          item(Icons.event_repeat_rounded, 'Planned payments',
+              'Bills and income, automatic or ask-first',
               const BudgetsScreen(initialTab: 2), 3),
+          item(Icons.category_rounded, 'Categories',
+              'Edit icons, colours and names', const CategoriesScreen(), 4),
+          item(Icons.currency_exchange_rounded, 'Exchange rates',
+              s.foreignCurrencies.isEmpty
+                  ? 'For accounts in other currencies'
+                  : '${s.foreignCurrencies.length} other currenc${s.foreignCurrencies.length == 1 ? 'y' : 'ies'}',
+              const ExchangeRatesScreen(), 4),
           item(Icons.handshake_rounded, 'Loans',
               s.loans.isEmpty
                   ? 'Money you lent or borrowed'

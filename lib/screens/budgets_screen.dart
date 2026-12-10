@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import 'planned_sheet.dart';
 
 class BudgetsScreen extends StatefulWidget {
   const BudgetsScreen({super.key, this.initialTab = 0});
@@ -62,7 +63,7 @@ class _BudgetsScreenState extends State<BudgetsScreen>
           tabs: const [
             Tab(text: 'Budgets'),
             Tab(text: 'Goals'),
-            Tab(text: 'Recurring'),
+            Tab(text: 'Planned'),
           ],
         ),
       ),
@@ -502,19 +503,65 @@ class _RecurringTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final t = context.t;
-    if (s.recurring.isEmpty) {
-      return ListView(children: const [
-        EmptyState(
-          icon: Icons.autorenew_rounded,
-          title: 'Nothing repeats yet',
-          subtitle:
-              'When adding a transaction, set it to Daily, Weekly or Monthly and it will post itself.',
-        ),
-      ]);
-    }
+    final due = s.duePlanned;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
       children: [
+        GoldButton(
+          label: 'Add planned payment',
+          icon: Icons.add_rounded,
+          onTap: () => showPlannedSheet(context),
+        ),
+        const SizedBox(height: 16),
+        if (s.recurring.isEmpty)
+          const EmptyState(
+            icon: Icons.event_repeat_rounded,
+            title: 'Nothing planned yet',
+            subtitle:
+                'Plan rent, bills or salary. Post them automatically, or get a Pay / Skip prompt when due.',
+          ),
+        for (final r in due)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AuCard(
+              borderColor: Pal.warn.withValues(alpha: 0.6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('DUE · ${Fmt.day(DateTime.fromMillisecondsSinceEpoch(r.next))}',
+                      style: const TextStyle(
+                          color: Pal.warn,
+                          fontSize: 11,
+                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                          r.note.isNotEmpty
+                              ? r.note
+                              : (s.cat(r.categoryId)?.name ?? 'Planned'),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 16)),
+                    ),
+                    Text(s.money(r.amount), style: AppText.display(20)),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: GoldButton(
+                          label: r.type == TxType.income ? 'Received' : 'Pay',
+                          onTap: () => s.payPlanned(r)),
+                    ),
+                    const SizedBox(width: 10),
+                    TextButton(
+                        onPressed: () => s.skipPlanned(r),
+                        child: const Text('Skip')),
+                  ]),
+                ],
+              ),
+            ),
+          ),
         for (var i = 0; i < s.recurring.length; i++)
           Builder(builder: (context) {
             final r = s.recurring[i];
@@ -548,7 +595,7 @@ class _RecurringTab extends StatelessWidget {
                                   fontWeight: FontWeight.w700, fontSize: 15.5)),
                           const SizedBox(height: 3),
                           Text(
-                              '${r.every[0].toUpperCase()}${r.every.substring(1)} · next ${Fmt.day(next)}',
+                              '${r.every == 'once' ? 'One time' : r.every[0].toUpperCase() + r.every.substring(1)} · ${r.auto ? 'auto' : 'ask first'} · ${Fmt.day(next)}',
                               style: TextStyle(color: t.muted, fontSize: 12.5)),
                         ],
                       ),
