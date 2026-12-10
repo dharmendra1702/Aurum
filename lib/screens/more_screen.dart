@@ -7,6 +7,8 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'accounts_screen.dart';
 import 'budgets_screen.dart';
+import 'loans_screen.dart';
+import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'tracking_screen.dart';
 
@@ -81,6 +83,13 @@ class MoreScreen extends StatelessWidget {
           item(Icons.autorenew_rounded, 'Recurring',
               'Bills and income that post themselves',
               const BudgetsScreen(initialTab: 2), 3),
+          item(Icons.handshake_rounded, 'Loans',
+              s.loans.isEmpty
+                  ? 'Money you lent or borrowed'
+                  : '${s.loans.length} loan${s.loans.length == 1 ? '' : 's'}',
+              const LoansScreen(), 4),
+          item(Icons.search_rounded, 'Reports & search',
+              'Find anything, filter and total it', const ReportsScreen(), 5),
           item(
               Icons.sms_rounded,
               'Tracking',
@@ -90,9 +99,9 @@ class MoreScreen extends StatelessWidget {
                       ? 'Manual only'
                       : 'Choose manual or SMS',
               const TrackingScreen(),
-              4),
+              6),
           item(Icons.tune_rounded, 'Settings',
-              'Currency, theme, backup and export', const SettingsScreen(), 5),
+              'Currency, theme, backup and export', const SettingsScreen(), 7),
         ],
       ),
     );

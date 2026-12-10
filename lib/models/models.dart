@@ -331,3 +331,86 @@ class Recurring {
         next: m['next'] as int,
       );
 }
+
+/// Money lent to someone, or borrowed from someone.
+class Loan {
+  final int? id;
+  final String name; // who
+  final bool lent; // true: you lent it (they owe you); false: you borrowed
+  final double principal;
+  final double interest; // simple flat interest, percent of principal
+  final int color;
+  final int date; // epoch millis
+  final String note;
+
+  const Loan({
+    this.id,
+    required this.name,
+    required this.lent,
+    required this.principal,
+    this.interest = 0,
+    required this.color,
+    required this.date,
+    this.note = '',
+  });
+
+  Color get colorValue => Color(color);
+
+  /// Principal plus flat interest.
+  double get total => principal * (1 + interest / 100);
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'name': name,
+        'lent': lent ? 1 : 0,
+        'principal': principal,
+        'interest': interest,
+        'color': color,
+        'date': date,
+        'note': note,
+      };
+
+  factory Loan.fromMap(Map<String, Object?> m) => Loan(
+        id: m['id'] as int?,
+        name: m['name'] as String,
+        lent: (m['lent'] as int) == 1,
+        principal: (m['principal'] as num).toDouble(),
+        interest: ((m['interest'] as num?) ?? 0).toDouble(),
+        color: m['color'] as int,
+        date: m['date'] as int,
+        note: (m['note'] as String?) ?? '',
+      );
+}
+
+/// A repayment (or a top-up) on a [Loan].
+class LoanRecord {
+  final int? id;
+  final int loanId;
+  final double amount;
+  final int date;
+  final String note;
+
+  const LoanRecord({
+    this.id,
+    required this.loanId,
+    required this.amount,
+    required this.date,
+    this.note = '',
+  });
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'loan_id': loanId,
+        'amount': amount,
+        'date': date,
+        'note': note,
+      };
+
+  factory LoanRecord.fromMap(Map<String, Object?> m) => LoanRecord(
+        id: m['id'] as int?,
+        loanId: m['loan_id'] as int,
+        amount: (m['amount'] as num).toDouble(),
+        date: m['date'] as int,
+        note: (m['note'] as String?) ?? '',
+      );
+}

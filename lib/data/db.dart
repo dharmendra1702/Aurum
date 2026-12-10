@@ -11,6 +11,8 @@ class AppDb {
     'goals',
     'recurring',
     'merchant_rules',
+    'loans',
+    'loan_records',
   ];
 
   /// Tables added in version 2 (SMS tracking).
@@ -18,6 +20,12 @@ class AppDb {
     'CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, income INTEGER NOT NULL, amount REAL NOT NULL, merchant TEXT NOT NULL, account_id INTEGER, category_id INTEGER, last4 TEXT, bank TEXT, date INTEGER NOT NULL, hash TEXT NOT NULL UNIQUE)',
     'CREATE TABLE seen_sms(hash TEXT PRIMARY KEY)',
     'CREATE TABLE merchant_rules(merchant TEXT PRIMARY KEY, category_id INTEGER NOT NULL)',
+  ];
+
+  /// Tables added in version 3 (loans).
+  static const _loanTables = [
+    'CREATE TABLE loans(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lent INTEGER NOT NULL, principal REAL NOT NULL, interest REAL NOT NULL DEFAULT 0, color INTEGER NOT NULL, date INTEGER NOT NULL, note TEXT)',
+    'CREATE TABLE loan_records(id INTEGER PRIMARY KEY AUTOINCREMENT, loan_id INTEGER NOT NULL, amount REAL NOT NULL, date INTEGER NOT NULL, note TEXT)',
   ];
 
   static const _schema = [
@@ -29,6 +37,7 @@ class AppDb {
     'CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, target REAL NOT NULL, saved REAL NOT NULL, color INTEGER NOT NULL)',
     'CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL, account_id INTEGER NOT NULL, category_id INTEGER, note TEXT, every TEXT NOT NULL, next INTEGER NOT NULL)',
     ..._smsTables,
+    ..._loanTables,
   ];
 
   Database? _d;
@@ -39,7 +48,7 @@ class AppDb {
     final path = p.join(await getDatabasesPath(), 'aurum.db');
     return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (db, v) async {
         for (final sql in _schema) {
           await db.execute(sql);
@@ -51,6 +60,11 @@ class AppDb {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN src INTEGER NOT NULL DEFAULT 0');
           for (final sql in _smsTables) {
+            await db.execute(sql);
+          }
+        }
+        if (from < 3) {
+          for (final sql in _loanTables) {
             await db.execute(sql);
           }
         }

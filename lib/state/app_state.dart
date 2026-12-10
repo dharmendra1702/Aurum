@@ -29,6 +29,8 @@ class AppState extends ChangeNotifier {
   List<Budget> budgets = [];
   List<Goal> goals = [];
   List<Recurring> recurring = [];
+  List<Loan> loans = [];
+  List<LoanRecord> loanRecords = [];
   List<PendingTx> pending = [];
 
   /// Merchant (lower-case) -> category id, learned from the user's choices.
@@ -39,6 +41,9 @@ class AppState extends ChangeNotifier {
   bool hideBalance = false;
   ThemeMode themeMode = ThemeMode.dark;
   AppPalette palette = AppPalette.gold;
+  int startDay = 1; // day of month a budget period starts (1-28)
+  bool hideIncome = false;
+  bool transfersAsFlow = false; // count transfers as income/expense
 
   // SMS tracking: 'unset' (not chosen yet) | 'manual' | 'sms'
   String trackMode = 'unset';
@@ -66,6 +71,9 @@ class AppState extends ChangeNotifier {
     trackMode = _prefs.getString('trackMode') ?? 'unset';
     smsAuto = _prefs.getBool('smsAuto') ?? false;
     appLock = _prefs.getBool('lock') ?? false;
+    startDay = (_prefs.getInt('startDay') ?? 1).clamp(1, 28);
+    hideIncome = _prefs.getBool('hideIncome') ?? false;
+    transfersAsFlow = _prefs.getBool('transfersAsFlow') ?? false;
     lockSecs = _prefs.getInt('lockSecs') ?? 0;
     smsCursor = _prefs.getInt('smsCursor') ?? 0;
     lastScanAt = _prefs.getInt('lastScanAt') ?? 0;
@@ -143,6 +151,10 @@ class AppState extends ChangeNotifier {
     budgets = (await _db.all('budgets')).map(Budget.fromMap).toList();
     goals = (await _db.all('goals')).map(Goal.fromMap).toList();
     recurring = (await _db.all('recurring')).map(Recurring.fromMap).toList();
+    loans = (await _db.all('loans')).map(Loan.fromMap).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    loanRecords =
+        (await _db.all('loan_records')).map(LoanRecord.fromMap).toList();
     pending = (await _db.all('pending')).map(PendingTx.fromMap).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     rules = {
@@ -195,18 +207,36 @@ class AppState extends ChangeNotifier {
   double get totalBalance =>
       accounts.fold(0.0, (sum, a) => sum + balanceOf(a));
 
-  List<TxItem> inMonth(DateTime m) =>
-      txs.where((t) => sameMonth(t.date, m)).toList();
+  /// A "month" runs from [startDay] to the day before [startDay] next month.
+  DateTime periodStart(DateTime m) => DateTime(m.year, m.month, startDay);
+  DateTime periodEnd(DateTime m) => DateTime(m.year, m.month + 1, startDay);
 
-  double total(TxType type, DateTime month) => txs
-      .where((t) => t.type == type && sameMonth(t.date, month))
-      .fold(0.0, (s, t) => s + t.amount);
+  bool inPeriod(int ms, DateTime m) =>
+      ms >= periodStart(m).millisecondsSinceEpoch &&
+      ms < periodEnd(m).millisecondsSinceEpoch;
+
+  List<TxItem> inMonth(DateTime m) =>
+      txs.where((t) => inPeriod(t.date, m)).toList();
+
+  double total(TxType type, DateTime month) {
+    var sum = 0.0;
+    for (final t in txs) {
+      if (!inPeriod(t.date, month)) continue;
+      if (t.type == type ||
+          (transfersAsFlow &&
+              t.type == TxType.transfer &&
+              type != TxType.transfer)) {
+        sum += t.amount;
+      }
+    }
+    return sum;
+  }
 
   /// Expense totals keyed by category id (-1 = uncategorised).
   Map<int, double> spentByCategory(DateTime month) {
     final out = <int, double>{};
     for (final t in txs) {
-      if (t.type != TxType.expense || !sameMonth(t.date, month)) continue;
+      if (t.type != TxType.expense || !inPeriod(t.date, month)) continue;
       final k = t.categoryId ?? -1;
       out[k] = (out[k] ?? 0) + t.amount;
     }
@@ -214,11 +244,13 @@ class AppState extends ChangeNotifier {
   }
 
   List<double> dailySpend(DateTime month) {
-    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    final start = periodStart(month);
+    final days = periodEnd(month).difference(start).inDays;
     final out = List<double>.filled(days, 0);
     for (final t in txs) {
-      if (t.type != TxType.expense || !sameMonth(t.date, month)) continue;
-      out[t.dateTime.day - 1] += t.amount;
+      if (t.type != TxType.expense || !inPeriod(t.date, month)) continue;
+      final i = t.dateTime.difference(start).inDays;
+      out[i.clamp(0, days - 1)] += t.amount;
     }
     return out;
   }
@@ -422,6 +454,74 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setStartDay(int v) async {
+    startDay = v.clamp(1, 28);
+    await _prefs.setInt('startDay', startDay);
+    notifyListeners();
+  }
+
+  Future<void> setHideIncome(bool v) async {
+    hideIncome = v;
+    await _prefs.setBool('hideIncome', v);
+    notifyListeners();
+  }
+
+  Future<void> setTransfersAsFlow(bool v) async {
+    transfersAsFlow = v;
+    await _prefs.setBool('transfersAsFlow', v);
+    notifyListeners();
+  }
+
+  /// Income amounts follow "Hide income" as well as "Hide balances".
+  String incomeMoney(double v, {bool compact = false}) =>
+      hideIncome ? '$currency ••••' : money(v, compact: compact);
+
+  // ───────────────────────── loans ─────────────────────────
+
+  double loanPaid(Loan l) => loanRecords
+      .where((r) => r.loanId == l.id)
+      .fold(0.0, (sum, r) => sum + r.amount);
+
+  double loanRemaining(Loan l) =>
+      (l.total - loanPaid(l)).clamp(0.0, double.infinity);
+
+  List<LoanRecord> recordsOf(Loan l) =>
+      loanRecords.where((r) => r.loanId == l.id).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Total still owed to you, and total you still owe.
+  double get owedToMe => loans
+      .where((l) => l.lent)
+      .fold(0.0, (sum, l) => sum + loanRemaining(l));
+  double get iOwe => loans
+      .where((l) => !l.lent)
+      .fold(0.0, (sum, l) => sum + loanRemaining(l));
+
+  Future<void> saveLoan(Loan l) async {
+    if (l.id == null) {
+      await _db.insert('loans', l.toMap());
+    } else {
+      await _db.update('loans', l.toMap());
+    }
+    await _reload();
+  }
+
+  Future<void> deleteLoan(int id) async {
+    await _db.deleteWhere('loan_records', 'loan_id = ?', [id]);
+    await _db.delete('loans', id);
+    await _reload();
+  }
+
+  Future<void> addLoanRecord(LoanRecord r) async {
+    await _db.insert('loan_records', r.toMap());
+    await _reload();
+  }
+
+  Future<void> deleteLoanRecord(int id) async {
+    await _db.delete('loan_records', id);
+    await _reload();
+  }
+
   Future<void> setPalette(AppPalette p) async {
     palette = p;
     await _prefs.setInt('palette', p.index);
@@ -610,6 +710,8 @@ class AppState extends ChangeNotifier {
         'budgets': budgets.map((e) => e.toMap()).toList(),
         'goals': goals.map((e) => e.toMap()).toList(),
         'recurring': recurring.map((e) => e.toMap()).toList(),
+        'loans': loans.map((e) => e.toMap()).toList(),
+        'loan_records': loanRecords.map((e) => e.toMap()).toList(),
         'merchant_rules': [
           for (final e in rules.entries)
             {'merchant': e.key, 'category_id': e.value},

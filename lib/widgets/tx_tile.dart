@@ -118,7 +118,7 @@ class TxTile extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                '$sign${s.money(tx.amount)}',
+                '$sign${tx.type == TxType.income ? s.incomeMoney(tx.amount) : s.money(tx.amount)}',
                 style: AppText.display(17, color: amountColor),
               ),
             ],

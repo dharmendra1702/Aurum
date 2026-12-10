@@ -373,7 +373,7 @@ class _BalanceCard extends StatelessWidget {
                     Expanded(
                         child: _Flow(
                             label: 'Income',
-                            value: state.money(inc),
+                            value: state.incomeMoney(inc),
                             icon: Icons.south_west_rounded,
                             color: Pal.income,
                             ink: ink)),

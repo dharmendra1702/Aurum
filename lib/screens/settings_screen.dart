@@ -440,6 +440,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: s.setHide,
                 ),
               ]),
+              group('Money', [
+                Text('MONTH STARTS ON DAY',
+                    style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final d in const [1, 5, 10, 15, 20, 25, 28])
+                    AuChip(
+                      label: '$d',
+                      selected: s.startDay == d,
+                      onTap: () => s.setStartDay(d),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Text('Budgets and monthly totals follow your pay cycle.',
+                    style: TextStyle(color: t.muted, fontSize: 12)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Hide income',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('Mask income amounts everywhere',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: s.hideIncome,
+                  onChanged: s.setHideIncome,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Transfers as income and expense',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('Count transfers in your monthly totals',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: s.transfersAsFlow,
+                  onChanged: s.setTransfersAsFlow,
+                ),
+              ]),
               group('Security', [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
